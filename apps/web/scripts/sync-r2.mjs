@@ -50,103 +50,112 @@ for (const { slug, world, asset, _id } of rows) {
   receipt.push({ id: _id, asset: asset._id, prefix, widths })
   console.log(prefix, widths.join(','))
 }
-if (!apply) process.exit(0)
-if (!wrangler || !process.env.FRAMEOS_EXPORTS) throw Error('Set WRANGLER_JS and FRAMEOS_EXPORTS')
-const temp = await mkdtemp(join(tmpdir(), 'frameos-'))
-const run = promisify(execFile)
-const tasks = []
-async function retry(operation) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await operation()
-    } catch (error) {
-      if (attempt >= 4) throw error
-      await new Promise((resolve) => setTimeout(resolve, attempt * 1200))
-    }
-  }
-}
-async function get(url) {
-  return retry(async () => {
-    const r = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30000) })
-    if (r.status === 404) return null
-    if (!r.ok) throw Error(url + ' HTTP ' + r.status)
-    return Buffer.from(await r.arrayBuffer())
-  })
-}
-async function upload(key, bytes) {
-  const url = origin + '/' + key
-  const existing = await get(url + '?check=' + Date.now())
-  if (existing && !existing.equals(bytes)) throw Error('Existing key differs ' + key)
-  if (!existing) {
-    const file = join(temp, digest(Buffer.from(key)) + '.webp')
-    await writeFile(file, bytes)
-    await retry(() =>
-      run(
-        process.execPath,
-        [
-          wrangler,
-          'r2',
-          'object',
-          'put',
-          bucket + '/' + key,
-          '--remote',
-          '--file',
-          file,
-          '--content-type',
-          'image/webp',
-          '--cache-control',
-          'public, max-age=31536000, immutable',
-        ],
-        {
-          env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: '3a55b5eea3419949ffb67ad9755cee64' },
-          windowsHide: true,
-        }
-      )
-    )
-  }
-  // Check exactly the public URL emitted by the app, separately from the existence probe.
-  const readback = await get(url + '?v=1')
-  if (!readback?.equals(bytes)) throw Error('CDN verification failed ' + key)
-  console.log('Verified', key)
-}
-try {
-  for (const [i, { asset }] of rows.entries()) {
-    const { prefix, widths } = receipt[i]
-    const source = seeds.get(asset.sha1hash)
-    const bytes = source
-      ? await readFile(source)
-      : await get(origin + '/' + prefix + '/w' + asset.width + '.webp?v=1')
-    if (!bytes || digest(bytes, 'sha1') !== asset.sha1hash)
-      throw Error('Supply exact export in FRAMEOS_EXPORTS for ' + prefix)
-    const meta = await sharp(bytes).metadata()
-    if (meta.exif || meta.xmp || meta.iptc || meta.format !== 'webp' || meta.width !== asset.width)
-      throw Error('Expected sanitized WebP ' + prefix)
-    for (const width of widths)
-      tasks.push(async () => {
-        const image =
-          width === asset.width
-            ? bytes
-            : await sharp(bytes).resize({ width }).webp({ quality: 86, effort: 5 }).toBuffer()
-        await upload(prefix + '/w' + width + '.webp', image)
-      })
-  }
-  const errors = []
-  async function worker() {
-    while (tasks.length && !errors.length) {
-      const task = tasks.shift()
+if (apply) await publish()
+
+async function publish() {
+  if (!wrangler || !process.env.FRAMEOS_EXPORTS) throw Error('Set WRANGLER_JS and FRAMEOS_EXPORTS')
+  const temp = await mkdtemp(join(tmpdir(), 'frameos-'))
+  const run = promisify(execFile)
+  const tasks = []
+  async function retry(operation) {
+    for (let attempt = 1; ; attempt++) {
       try {
-        await task()
-      } catch (e) {
-        errors.push(e)
+        return await operation()
+      } catch (error) {
+        if (attempt >= 4) throw error
+        await new Promise((resolve) => setTimeout(resolve, attempt * 1200))
       }
     }
   }
-  await Promise.all(Array.from({ length: 4 }, worker))
-  if (errors.length) throw errors[0]
-  await writeFile(
-    join(process.env.FRAMEOS_EXPORTS, 'verified-r2.json'),
-    JSON.stringify(receipt, null, 2)
-  )
-} finally {
-  await rm(temp, { recursive: true, force: true })
+  async function get(url) {
+    return retry(async () => {
+      const r = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30000) })
+      if (r.status === 404) return null
+      if (!r.ok) throw Error(url + ' HTTP ' + r.status)
+      return Buffer.from(await r.arrayBuffer())
+    })
+  }
+  async function upload(key, bytes) {
+    const url = origin + '/' + key
+    const existing = await get(url + '?check=' + Date.now())
+    if (existing && !existing.equals(bytes)) throw Error('Existing key differs ' + key)
+    if (!existing) {
+      const file = join(temp, digest(Buffer.from(key)) + '.webp')
+      await writeFile(file, bytes)
+      await retry(() =>
+        run(
+          process.execPath,
+          [
+            wrangler,
+            'r2',
+            'object',
+            'put',
+            bucket + '/' + key,
+            '--remote',
+            '--file',
+            file,
+            '--content-type',
+            'image/webp',
+            '--cache-control',
+            'public, max-age=31536000, immutable',
+          ],
+          {
+            env: { ...process.env, CLOUDFLARE_ACCOUNT_ID: '3a55b5eea3419949ffb67ad9755cee64' },
+            windowsHide: true,
+          }
+        )
+      )
+    }
+    // Check exactly the public URL emitted by the app, separately from the existence probe.
+    const readback = await get(url + '?v=1')
+    if (!readback?.equals(bytes)) throw Error('CDN verification failed ' + key)
+    console.log('Verified', key)
+  }
+  try {
+    for (const [i, { asset }] of rows.entries()) {
+      const { prefix, widths } = receipt[i]
+      const source = seeds.get(asset.sha1hash)
+      const bytes = source
+        ? await readFile(source)
+        : await get(origin + '/' + prefix + '/w' + asset.width + '.webp?v=1')
+      if (!bytes || digest(bytes, 'sha1') !== asset.sha1hash)
+        throw Error('Supply exact export in FRAMEOS_EXPORTS for ' + prefix)
+      const meta = await sharp(bytes).metadata()
+      if (
+        meta.exif ||
+        meta.xmp ||
+        meta.iptc ||
+        meta.format !== 'webp' ||
+        meta.width !== asset.width
+      )
+        throw Error('Expected sanitized WebP ' + prefix)
+      for (const width of widths)
+        tasks.push(async () => {
+          const image =
+            width === asset.width
+              ? bytes
+              : await sharp(bytes).resize({ width }).webp({ quality: 86, effort: 5 }).toBuffer()
+          await upload(prefix + '/w' + width + '.webp', image)
+        })
+    }
+    const errors = []
+    async function worker() {
+      while (tasks.length && !errors.length) {
+        const task = tasks.shift()
+        try {
+          await task()
+        } catch (e) {
+          errors.push(e)
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: 4 }, worker))
+    if (errors.length) throw errors[0]
+    await writeFile(
+      join(process.env.FRAMEOS_EXPORTS, 'verified-r2.json'),
+      JSON.stringify(receipt, null, 2)
+    )
+  } finally {
+    await rm(temp, { recursive: true, force: true })
+  }
 }
