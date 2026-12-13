@@ -75,26 +75,60 @@ export function buildCanonicalArchiveSearch(search: Pick<GallerySearchState, 'ca
 
 /** The Index's public URL filters (`/archive?world=…&tag=…&series=…`). */
 export interface ArchiveFilters {
+  q?: string
   world?: string
   tag?: string
   series?: string
 }
 
-export const ARCHIVE_FILTER_KEYS = ['world', 'tag', 'series'] as const
+export const ARCHIVE_FILTER_KEYS = ['world', 'tag', 'series', 'q'] as const
 
 interface FilterablePhoto {
+  title?: string
+  alt?: string
+  locationLabel?: string
+  caption?: string
+  metadata?: { camera?: string; iso?: string }
   slug: string
   category?: string
   series?: string
   tags: readonly string[]
 }
 
-/**
- * Same matching rules as the provider's server-side search (`matchesFilters`
- * in providers/sanity.ts): exact world slug, exact series, exact tag.
- */
+/** Allow searches with or without accents and slug separators. */
+function normalizeText(value: string) {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[-_]/g, ' ')
+}
+
+function matchesText(photo: FilterablePhoto, query: string) {
+  const text = normalizeText(
+    [
+      photo.slug,
+      photo.title,
+      photo.alt,
+      photo.caption,
+      photo.category,
+      photo.locationLabel,
+      photo.series,
+      ...photo.tags,
+      photo.metadata?.camera,
+      photo.metadata?.iso && `ISO ${photo.metadata.iso}`,
+    ]
+      .filter(Boolean)
+      .join(' ')
+  )
+  return normalizeText(query)
+    .split(/\s+/)
+    .every((word) => text.includes(word))
+}
+
 export function matchesArchiveFilters(photo: FilterablePhoto, filters: ArchiveFilters) {
   return (
+    (!filters.q || matchesText(photo, filters.q)) &&
     (!filters.world || photo.category === filters.world) &&
     (!filters.series || photo.series === filters.series) &&
     (!filters.tag || photo.tags.includes(filters.tag))
@@ -129,6 +163,7 @@ export function sanitizeArchiveFilters(
   return {
     world: filters.world && publicWorldSlugs.includes(filters.world) ? filters.world : undefined,
     tag: filters.tag || undefined,
+    q: filters.q?.trim() || undefined,
     series: filters.series || undefined,
   }
 }
@@ -161,12 +196,14 @@ export function summarizeArchiveFacets<T extends { photo: FilterablePhoto }>(
   items: readonly T[],
   filters: ArchiveFilters
 ) {
-  const inWorld = filters.world ? filterArchiveItems(items, { world: filters.world }) : items
+  const matches = filters.q ? filterArchiveItems(items, { q: filters.q }) : items
+  const inWorld = filters.world ? filterArchiveItems(matches, { world: filters.world }) : matches
 
   return {
     total: items.length,
+    matched: matches.length,
     worlds: countValues(
-      items.map((item) => item.photo.category).filter((value): value is string => Boolean(value))
+      matches.map((item) => item.photo.category).filter((value): value is string => Boolean(value))
     ),
     tags: countValues(inWorld.flatMap((item) => item.photo.tags)),
     series: countValues(

@@ -113,6 +113,7 @@ export function describePhotoOrigin(
   const parts = [
     origin.filters.world ? worldName(origin.filters.world) : undefined,
     origin.filters.series,
+    origin.filters.q && `“${origin.filters.q}”`,
     origin.filters.tag ? `#${origin.filters.tag}` : undefined,
   ].filter((part): part is string => Boolean(part))
 

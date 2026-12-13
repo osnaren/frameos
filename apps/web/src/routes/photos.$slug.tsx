@@ -322,9 +322,8 @@ function PhotoDetailRoute() {
         if (!neighbour) continue
         preloadPhoto(
           resolvePhotoSources({
-            publicId: neighbour.publicId,
             preset: 'detail',
-            hotspot: neighbour.image?.hotspot,
+            r2: neighbour.image?.r2,
           }),
           detailSizes(neighbour)
         )
@@ -430,8 +429,8 @@ function PhotoDetailRoute() {
               style={
                 {
                   '--photo-ratio': ratio,
-                  y: reducedMotion ? undefined : mediaY,
-                  scale: reducedMotion ? undefined : mediaScale,
+                  y: reducedMotion || touchCapable ? 0 : mediaY,
+                  scale: reducedMotion || touchCapable ? 1 : mediaScale,
                 } as MotionStyle
               }
               drag={touchCapable && (previous || next) ? 'x' : false}
@@ -441,15 +440,15 @@ function PhotoDetailRoute() {
               onDragEnd={handleDragEnd}
             >
               <PhotoImage
-                publicId={photo.publicId}
                 alt={photo.alt}
                 preset="detail"
                 priority
                 sizes={detailSizes(photo)}
                 intrinsicWidth={photo.metadata.width || undefined}
                 intrinsicHeight={photo.metadata.height || undefined}
-                lqip={photo.image?.lqip}
+
                 palette={photo.metadata.palette}
+                r2={photo.image?.r2}
                 hotspot={photo.image?.hotspot}
                 className="photo-detail-image"
               />
@@ -483,7 +482,7 @@ function PhotoDetailRoute() {
           </div>
 
           {touchCapable && (previous || next) ? (
-            <p className="mono-label mt-3 text-center">Swipe to browse · tap ⤢ for full screen</p>
+            <p className="mono-label mt-5 text-center">Swipe to browse</p>
           ) : null}
 
           <figcaption
@@ -660,12 +659,12 @@ function PhotoDetailRoute() {
                   >
                     <span className="pocket-frame photo-more-frame">
                       <PhotoImage
-                        publicId={entry.publicId}
                         alt=""
                         preset="thumb"
                         sizes="(max-width: 640px) 38vw, 180px"
-                        lqip={entry.image?.lqip}
+
                         palette={entry.metadata.palette}
+                        r2={entry.image?.r2}
                         hotspot={entry.image?.hotspot}
                         className="h-full w-full object-cover"
                       />

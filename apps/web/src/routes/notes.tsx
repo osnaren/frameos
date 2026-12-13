@@ -86,12 +86,12 @@ function FieldNotesRoute() {
         <figure className="field-notes-lead">
           <Link to="/photos/$slug" params={{ slug: slugOf(lead.photoHref) }}>
             <PhotoImage
-              publicId={lead.imagePublicId}
               alt={lead.alt}
               preset="hero"
               sizes="(max-width: 1536px) calc(100vw - 2rem), 1536px"
               priority
-              lqip={lead.imageLqip}
+
+              r2={lead.r2}
               hotspot={lead.imageHotspot}
               className="field-notes-lead-image"
             />
@@ -163,11 +163,11 @@ function FieldNotesRoute() {
             >
               <Link to="/photos/$slug" params={{ slug: slugOf(item.photoHref) }}>
                 <PhotoImage
-                  publicId={item.imagePublicId}
                   alt={item.alt}
                   preset="card"
                   sizes="(max-width: 540px) calc(100vw - 2rem), (max-width: 780px) 82vw, min(68vw, 62rem)"
-                  lqip={item.imageLqip}
+
+                  r2={item.r2}
                   hotspot={item.imageHotspot}
                   className="field-notes-still-image"
                 />

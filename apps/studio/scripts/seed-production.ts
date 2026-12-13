@@ -327,7 +327,7 @@ function photoFile(slug: string) {
     throw new Error(`No publishable image variant exists for “${slug}”.`)
   }
 
-  return resolve(webRoot, 'public', 'photos', slug, `w${width}.webp`)
+  return resolve(webRoot, 'photo-source', 'generated', slug, `w${width}.webp`)
 }
 
 function existingBySlug(type: 'world' | 'photo', slug: string) {

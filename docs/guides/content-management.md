@@ -86,22 +86,25 @@ dark planets, so pick another frame for those worlds.
 
 ## The `photo` document
 
-| Field                                                              | Notes                                                                                                                                                                                                                         |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `image`                                                            | The photograph itself. Drop an image in and Sanity automatically extracts dimensions, a color palette, a blur placeholder, EXIF, and GPS. Set a hotspot (drag the focal point) for better cropping on card/thumbnail presets. |
-| `slug`                                                             | Auto-generated from `title`; this is the photo's public URL (`/photos/<slug>`).                                                                                                                                               |
-| `title`, `alt`, `description`, `caption`                           | `alt` is required — Sanity blocks publishing without it.                                                                                                                                                                      |
-| `worldRef`                                                         | Reference to a published `world` document. Create the world first, then select it here.                                                                                                                                       |
-| `series`, `locationLabel`, `tags`                                  | Optional organization/filtering fields.                                                                                                                                                                                       |
-| `archived`                                                         | Hide this photo from every public page without deleting it. Use this instead of unpublishing if you want to keep the document around.                                                                                         |
-| `camera`, `lens`, `focalLength`, `iso`, `shutterSpeed`, `aperture` | Leave blank to use the image's auto-extracted EXIF, or fill in manually to override (e.g. for scanned film with no EXIF, or to correct a camera's wrong clock/date).                                                          |
-| `captureDate`                                                      | Same override behavior as the capture-data fields above.                                                                                                                                                                      |
-| `sortOrder`                                                        | Higher numbers sort first in the gallery.                                                                                                                                                                                     |
+| Field                                                              | Notes                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `image`                                                            | The photograph itself. Drop an image in and Sanity automatically extracts dimensions, a color palette, a blur placeholder, and available EXIF. Set a hotspot (drag the focal point) for better cropping on card/thumbnail presets. |
+| `slug`                                                             | Auto-generated from `title`; this is the photo's public URL (`/photos/<slug>`).                                                                                                                                                    |
+| `title`, `alt`, `description`, `caption`                           | `alt` is required — Sanity blocks publishing without it.                                                                                                                                                                           |
+| `worldRef`                                                         | Reference to a published `world` document. Create the world first, then select it here.                                                                                                                                            |
+| `series`, `locationLabel`, `tags`                                  | Optional organization/filtering fields.                                                                                                                                                                                            |
+| `archived`                                                         | Hide this photo from every public page without deleting it. Use this instead of unpublishing if you want to keep the document around.                                                                                              |
+| `camera`, `lens`, `focalLength`, `iso`, `shutterSpeed`, `aperture` | Leave blank to use the image's auto-extracted EXIF, or fill in manually to override (e.g. for scanned film with no EXIF, or to correct a camera's wrong clock/date).                                                               |
+| `captureDate`                                                      | Same override behavior as the capture-data fields above.                                                                                                                                                                           |
+| `sortOrder`                                                        | Higher numbers sort first in the gallery.                                                                                                                                                                                          |
 
 ### Adding a photo
 
+See [Source review and R2 publishing](photo-publishing.md) for original recovery, editing, capture data and the CDN sync.
+The Studio lists incomplete and archived photos separately. A published photograph can use Sanity delivery immediately, even before the R2 sync.
+
 1. **Photos → Create**, drop the image in. Sanity extracts dimensions, palette, blur
-   placeholder, EXIF and GPS automatically.
+   placeholder and available EXIF automatically. Strip GPS before uploading and use a public place label.
 2. Fill **Title** and **Alt text** (required: publishing is blocked without it), and
    optionally **Caption** / **Description**.
 3. Pick its **World**. Add **Tags** (each becomes a filter link on the photo page and in

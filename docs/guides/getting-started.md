@@ -44,10 +44,10 @@ pnpm photos:build
 This script (`apps/web/scripts/build-photo-assets.mjs`):
 
 1. Reads each source image with `sharp`.
-2. Emits responsive WebP variants to `public/photos/<id>/w<width>.webp`.
-3. Generates a tiny base64 blur placeholder and a measured color palette.
+2. Emits responsive WebP variants to `photo-source/generated/<id>/w<width>.webp`.
+3. Generates a measured color palette.
 4. Extracts real EXIF via `exifr` — camera, lens, focal length, ISO, shutter
-   speed, aperture, GPS, and capture date — **when present in the source
+   speed, aperture, and capture date — **when present in the source
    file**. Nothing is invented: a photo with no EXIF (e.g. a screenshot or a
    re-exported PNG) simply omits those fields.
 5. Writes everything to `src/content/photo-manifest.json`.
@@ -57,9 +57,8 @@ This script (`apps/web/scripts/build-photo-assets.mjs`):
 | `camera`                                         | EXIF `Make`/`Model`                                                 |
 | `lens`                                           | EXIF `LensModel`                                                    |
 | `focalLength`, `iso`, `shutterSpeed`, `aperture` | EXIF exposure tags, formatted for display (`f/1.8`, `1/200s`, etc.) |
-| `gps`                                            | EXIF GPS latitude/longitude                                         |
 | `captureDate`                                    | EXIF `DateTimeOriginal`                                             |
-| `palette`, blur placeholder                      | Computed from the image itself, not EXIF                            |
+| `palette`                                        | Computed from the image itself, not EXIF                            |
 
 This fixture pipeline is entirely independent of Sanity — it's a
 zero-account way to run, demo, and develop the site.

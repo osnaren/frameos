@@ -19,7 +19,7 @@ export const photoType = defineType({
       group: 'editorial',
       options: {
         hotspot: true,
-        metadata: ['exif', 'location', 'palette', 'lqip', 'blurhash'],
+        metadata: ['exif', 'palette', 'lqip', 'blurhash'],
       },
       validation: (rule) => rule.required(),
     }),
@@ -30,7 +30,14 @@ export const photoType = defineType({
       type: 'slug',
       group: 'editorial',
       options: {source: 'title', maxLength: 96},
-      validation: (rule) => rule.required(),
+      validation: (rule) =>
+        rule
+          .required()
+          .custom((value) =>
+            !value?.current || /^[a-z0-9][a-z0-9-]{0,95}$/.test(value.current)
+              ? true
+              : 'Use up to 96 lowercase letters, digits and hyphens. Start with a letter or digit.',
+          ),
     }),
     defineField({
       name: 'title',
@@ -45,7 +52,7 @@ export const photoType = defineType({
       description: 'Describe the image for someone who cannot see it. Required to publish.',
       type: 'string',
       group: 'editorial',
-      validation: (rule) => rule.required().max(220),
+      validation: (rule) => rule.required().max(220).regex(/\S/, {name: 'non-blank text'}),
     }),
     defineField({
       name: 'description',
@@ -101,7 +108,8 @@ export const photoType = defineType({
     }),
     defineField({
       name: 'locationLabel',
-      title: 'Location',
+      title: 'Public location',
+      description: 'Use a place name safe to share. Remove GPS from the file before uploading.',
       type: 'string',
       group: 'organization',
     }),
@@ -111,6 +119,7 @@ export const photoType = defineType({
       type: 'array',
       of: [{type: 'string'}],
       options: {layout: 'tags'},
+      validation: (rule) => rule.unique(),
       group: 'organization',
     }),
     defineField({
@@ -142,6 +151,8 @@ export const photoType = defineType({
     defineField({
       name: 'iso',
       title: 'ISO',
+      description: 'Sensitivity as a number, for example 100. Leave blank to use EXIF.',
+      validation: (rule) => rule.regex(/^[1-9]\d*$/, {name: 'positive integer'}),
       type: 'string',
       group: 'capture',
     }),
@@ -156,6 +167,24 @@ export const photoType = defineType({
       title: 'Aperture',
       type: 'string',
       group: 'capture',
+    }),
+    defineField({
+      name: 'r2',
+      title: 'Verified CDN delivery',
+      description:
+        'Last verified folder under cdn.osnaren.com. Re-sync after replacing the image or changing the photo or world slug.',
+      type: 'object',
+      group: 'organization',
+      readOnly: true,
+      fields: [
+        defineField({name: 'prefix', title: 'Folder', type: 'string'}),
+        defineField({
+          name: 'widths',
+          title: 'Published widths',
+          type: 'array',
+          of: [{type: 'number'}],
+        }),
+      ],
     }),
     defineField({
       name: 'sortOrder',

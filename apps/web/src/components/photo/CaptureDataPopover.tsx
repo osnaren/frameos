@@ -121,7 +121,9 @@ export function CaptureDataPopover({
             Capture data
           </h2>
           <p className="photo-metadata-subtitle">
-            {cameraExif ? 'Read from the file’s own metadata.' : 'Measured from the archived file.'}
+            {cameraExif
+              ? 'Camera settings recorded for this frame.'
+              : 'Measured from the archived file.'}
           </p>
           {exposure ? (
             <p className="photo-metadata-exposure" aria-label={`Exposure: ${exposure}`}>

@@ -6,8 +6,7 @@ import { ArrowUpRight, Check, Copy } from 'lucide-react'
 
 import { StatusBanner } from '@/components/content/StatusBanner'
 import { SignalSkeleton } from '@/components/layout/RouteSkeletons'
-import { PhotoImage } from '@/components/photo/PhotoImage'
-import { buildSeoHead } from '@/lib/seo'
+import { buildSeoHead, getDefaultShareImage } from '@/lib/seo'
 import { getContactViewServer } from '@/server/server-functions/portfolio'
 
 export const Route = createFileRoute('/signal')({
@@ -87,23 +86,19 @@ function SignalRoute() {
   const data = Route.useLoaderData()
   const email = data.page.email
   const socials = data.page.socials.filter((social) => !social.href.startsWith('mailto:'))
-  // The backdrop is the site's own share image (Site Settings → SEO image),
-  // so it changes with the content rather than being pinned to one file.
-  const backdrop = data.site.seo.imagePublicId
+  const backdrop = data.shareImage ?? getDefaultShareImage()
 
   return (
     <main className="signal-page">
       <div className="signal-cinema" aria-hidden="true">
-        {backdrop ? (
-          <PhotoImage
-            publicId={backdrop}
-            alt=""
-            preset="hero"
-            sizes="100vw"
-            priority
-            className="signal-cinema-image"
-          />
-        ) : null}
+        <img
+          src={backdrop.url}
+          alt=""
+          width={backdrop.width}
+          height={backdrop.height}
+          fetchPriority="high"
+          className="signal-cinema-image"
+        />
         <div className="signal-cinema-shade" />
       </div>
 

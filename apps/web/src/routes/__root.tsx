@@ -51,6 +51,7 @@ export const Route = createRootRoute({
       { name: 'apple-mobile-web-app-title', content: SITE_NAME },
     ],
     links: [
+      { rel: 'preconnect', href: 'https://cdn.osnaren.com' },
       ...PRELOADED_FONTS.map((href) => ({
         rel: 'preload',
         as: 'font',

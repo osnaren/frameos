@@ -91,7 +91,7 @@ so nothing shifts when the planet arrives.
 - The orrery runs one `requestAnimationFrame` loop for all planets and pauses off-screen,
   in background tabs, and while hovered.
 - Textures load at the size they're drawn: ~480–1024 px for still planets and 1600 px for
-  the unfold (bundled variants locally, Sanity CDN transforms in production).
+  the unfold (verified R2 variants in every environment).
 
 ## Accessibility
 

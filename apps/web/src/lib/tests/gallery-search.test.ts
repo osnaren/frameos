@@ -62,6 +62,26 @@ describe('gallery search helpers', () => {
 })
 
 describe('Index filters', () => {
+  it('searches across subject, place and camera while keeping filters and counts scoped', () => {
+    const items = [
+      {
+        photo: {
+          ...archive[0].photo,
+          title: 'Café',
+          locationLabel: 'Kerala',
+          metadata: { camera: 'Galaxy', iso: '50' },
+        },
+      },
+      archive[1],
+    ]
+    expect(filterArchiveItems(items, { q: 'kerala CAFE galaxy ISO 50', tag: 'sea' })).toEqual([
+      items[0],
+    ])
+    expect(filterArchiveItems(items, { q: 'kerala', tag: 'water' })).toEqual([])
+    expect(summarizeArchiveFacets(items, { q: 'cafe' }).worlds).toEqual([
+      { value: 'wander', count: 1 },
+    ])
+  })
   it('combines world, tag and series filters', () => {
     expect(filterArchiveItems(archive, { tag: 'rain' }).map((entry) => entry.photo.slug)).toEqual([
       'rain-on-the-street',

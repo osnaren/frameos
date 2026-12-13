@@ -1,3 +1,4 @@
+import {project} from './project'
 import {defineConfig} from 'sanity'
 import {structureTool} from 'sanity/structure'
 import {visionTool} from '@sanity/vision'
@@ -8,13 +9,13 @@ export default defineConfig({
   name: 'default',
   title: 'FrameOS',
 
-  projectId: '1tyt8kvt',
-  dataset: 'production',
+  ...project,
 
   plugins: [structureTool({structure}), visionTool()],
 
   schema: {
     types: schemaTypes,
+    templates: (templates) => templates.filter(({schemaType}) => !isSingletonType(schemaType)),
   },
 
   document: {

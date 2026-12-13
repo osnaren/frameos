@@ -2,6 +2,7 @@ import { createClient } from '@sanity/client'
 import { SIGNATURE_HEADER_NAME, isValidSignature } from '@sanity/webhook'
 import { defineQuery } from 'groq'
 
+import { variantUrl } from '@/lib/r2'
 import { getServerEnv, hasSanityConfig } from '@/server/env'
 import { captureException, emitAlert } from '@/server/observability/error-tracker'
 import { logWarn, recordMetric } from '@/server/observability/logger'
@@ -46,20 +47,18 @@ type SanityPaletteSwatch = {
 }
 
 type SanityRawImage = {
-  url?: string
+  hash?: string
   width?: number
   height?: number
   format?: string
   bytes?: number
-  lqip?: string
   palette?: Record<string, SanityPaletteSwatch | undefined>
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  exif?: Record<string, any>
-  location?: { lat?: number; lng?: number }
+  exif?: Record<string, unknown>
   hotspot?: { x?: number; y?: number }
 }
 
 type SanityRawPhoto = {
+  r2?: NonNullable<Photo['image']>['r2']
   id?: string
   slug?: string
   archived?: boolean
@@ -86,13 +85,29 @@ type SanityRawPhoto = {
 type SanityRawWorld = WorldsQueryResult[number]
 
 let sanityClient: ReturnType<typeof createClient> | null = null
-let allPhotosCache: { photos: Photo[]; expiresAt: number } | null = null
-let allWorldsCache: { worlds: World[]; expiresAt: number } | null = null
+// Concurrent cold reads share one request. Clearing the entry also detaches
+// in-flight requests so a late response cannot undo webhook invalidation.
+export function cachedRead<T>(load: () => Promise<T>) {
+  let entry: { promise: Promise<T>; expires: number } | undefined
+  return {
+    clear() {
+      entry = undefined
+    },
+    read() {
+      if (entry && entry.expires > Date.now()) return entry.promise
+      const promise = load().catch((error) => {
+        if (entry?.promise === promise) entry = undefined
+        throw error
+      })
+      entry = { promise, expires: Date.now() + PHOTO_CACHE_TTL_MS }
+      return promise
+    },
+  }
+}
 
-/** Call after any webhook/reconcile write so the next read can't serve a pre-change snapshot. */
 export function invalidateAllPhotosCache() {
-  allPhotosCache = null
-  allWorldsCache = null
+  photosCache.clear()
+  worldsCache.clear()
 }
 
 function getSanityClient() {
@@ -151,59 +166,41 @@ function firstDefined<T>(...values: Array<T | undefined | null>) {
   return undefined
 }
 
-/**
- * Sanity's exif field names aren't 100% pinned down without a live project to
- * inspect — this tries the common EXIF tag spellings defensively, the same
- * way the old Cloudinary normalizer tried multiple key variants. Verify
- * against a real uploaded photo once live credentials exist.
- */
-function extractExifFields(exif: SanityRawImage['exif']) {
-  if (!exif) {
-    return {}
-  }
+function positiveNumber(value: unknown) {
+  if (Array.isArray(value)) value = value[0]
+  if (typeof value !== 'number' && typeof value !== 'string') return undefined
+  const [n, d = '1', ...extra] = String(value).split('/')
+  const result = Number(n) / Number(d)
+  return !extra.length && Number.isFinite(result) && result > 0 ? result : undefined
+}
 
+function text(value: unknown) {
+  return typeof value === 'string' ? value.trim() || undefined : undefined
+}
+
+export function extractExifFields(exif: Record<string, unknown> = {}) {
+  const focal = positiveNumber(exif.FocalLength)
+  const iso = positiveNumber(exif.ISO ?? exif.ISOSpeedRatings ?? exif.PhotographicSensitivity)
+  // APEX ShutterSpeedValue and ApertureValue are logarithmic, not seconds or f-numbers.
+  const seconds = positiveNumber(exif.ExposureTime)
+  const fNumber = positiveNumber(exif.FNumber)
+  const date = text(exif.DateTimeOriginal)?.replace(/^(\d{4}):(\d{2}):(\d{2}) /, '$1-$2-$3T')
   return {
-    camera: firstDefined<string>(exif.Model, [exif.Make, exif.Model].filter(Boolean).join(' ')),
-    lens: firstDefined<string>(exif.LensModel, exif.Lens),
-    focalLength: firstDefined<number | string>(exif.FocalLength),
-    iso: firstDefined<number | string>(
-      exif.ISO,
-      exif.ISOSpeedRatings,
-      exif.PhotographicSensitivity
-    ),
-    shutterSpeed: firstDefined<number | string>(exif.ExposureTime, exif.ShutterSpeedValue),
-    aperture: firstDefined<number | string>(exif.FNumber, exif.ApertureValue),
+    camera: text(exif.Model) ?? text(exif.Make),
+    lens: text(exif.LensModel) ?? text(exif.Lens),
+    focalLength: focal ? `${Number(focal.toFixed(2))}mm` : undefined,
+    iso: iso ? String(iso) : undefined,
+    shutterSpeed: seconds
+      ? seconds >= 1
+        ? `${seconds}s`
+        : `1/${Math.round(1 / seconds)}s`
+      : undefined,
+    aperture: fNumber ? `f/${fNumber}` : undefined,
+    captureDate:
+      date && /^\d{4}-\d{2}-\d{2}T/.test(date) && Number.isFinite(Date.parse(date))
+        ? date.slice(0, 10)
+        : undefined,
   }
-}
-
-function formatFocalLength(value: unknown) {
-  const num = typeof value === 'number' ? value : Number.parseFloat(String(value ?? ''))
-  return Number.isFinite(num) ? `${Math.round(num)}mm` : undefined
-}
-
-function formatAperture(value: unknown) {
-  const num = typeof value === 'number' ? value : Number.parseFloat(String(value ?? ''))
-  return Number.isFinite(num) ? `f/${Math.round(num * 10) / 10}` : undefined
-}
-
-function formatShutterSpeed(value: unknown) {
-  const num = typeof value === 'number' ? value : Number.parseFloat(String(value ?? ''))
-  if (!Number.isFinite(num) || num <= 0) {
-    return undefined
-  }
-  return num >= 1 ? `${Math.round(num * 10) / 10}s` : `1/${Math.round(1 / num)}s`
-}
-
-function formatIso(value: unknown) {
-  const num = typeof value === 'number' ? value : Number.parseFloat(String(value ?? ''))
-  return Number.isFinite(num) ? String(num) : undefined
-}
-
-function formatGps(location: SanityRawImage['location']) {
-  if (!location || typeof location.lat !== 'number' || typeof location.lng !== 'number') {
-    return undefined
-  }
-  return `${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`
 }
 
 function extractPalette(palette: SanityRawImage['palette']) {
@@ -223,21 +220,44 @@ function toStatus(archived: boolean | undefined): PhotoStatus {
   return archived ? 'archived' : 'published'
 }
 
+// Only expose photos after their current R2 variants have been verified.
+export function verifiedDelivery(raw: SanityRawPhoto) {
+  const hash = raw.image?.hash
+  const delivery = raw.r2
+  if (
+    !hash ||
+    !/^[a-f0-9]{40}$/.test(hash) ||
+    !delivery ||
+    !raw.category ||
+    !raw.slug ||
+    !/^[a-z0-9-]+$/.test(raw.category) ||
+    !/^[a-z0-9-]+$/.test(raw.slug) ||
+    delivery.prefix !== `frameos/photos/v1/${raw.category}/${raw.slug}/${hash}` ||
+    !Array.isArray(delivery.widths) ||
+    !delivery.widths.length ||
+    delivery.widths.at(-1) !== raw.image?.width ||
+    !delivery.widths.every((w, i, all) => Number.isSafeInteger(w) && w > (all[i - 1] ?? 0))
+  )
+    return undefined
+  return delivery
+}
+
 function normalizeSanityPhoto(raw: SanityRawPhoto): Photo | null {
-  if (!raw.id || !raw.slug || !raw.image?.url) {
+  const r2 = verifiedDelivery(raw)
+  if (!raw.id || !raw.slug || !raw.image || !r2) {
     return null
   }
 
-  const exif = extractExifFields(raw.image.exif)
+  const exif = extractExifFields(raw.image.exif ?? undefined)
   const camera = firstDefined<string>(raw.camera, exif.camera)
   const lens = firstDefined<string>(raw.lens, exif.lens)
-  const focalLength = firstDefined<string>(raw.focalLength, formatFocalLength(exif.focalLength))
-  const iso = firstDefined<string>(raw.iso, formatIso(exif.iso))
-  const shutterSpeed = firstDefined<string>(raw.shutterSpeed, formatShutterSpeed(exif.shutterSpeed))
-  const aperture = firstDefined<string>(raw.aperture, formatAperture(exif.aperture))
+  const focalLength = firstDefined<string>(raw.focalLength, exif.focalLength)
+  const iso = firstDefined<string>(raw.iso, exif.iso)
+  const shutterSpeed = firstDefined<string>(raw.shutterSpeed, exif.shutterSpeed)
+  const aperture = firstDefined<string>(raw.aperture, exif.aperture)
 
   return {
-    publicId: raw.image.url,
+    publicId: variantUrl(r2),
     slug: raw.slug,
     status: toStatus(raw.archived),
     title: raw.title?.trim() || 'Untitled frame',
@@ -247,7 +267,7 @@ function normalizeSanityPhoto(raw: SanityRawPhoto): Photo | null {
     category: raw.category,
     series: raw.series,
     locationLabel: raw.locationLabel,
-    captureDate: raw.captureDate,
+    captureDate: firstDefined(raw.captureDate, exif.captureDate),
     sortOrder: raw.sortOrder ?? 0,
     metadataVersion: 'v2',
     tags: Array.isArray(raw.tags) ? raw.tags : [],
@@ -264,11 +284,10 @@ function normalizeSanityPhoto(raw: SanityRawPhoto): Photo | null {
       iso,
       shutterSpeed,
       aperture,
-      gps: formatGps(raw.image.location),
       palette: extractPalette(raw.image.palette),
     },
     image: {
-      lqip: raw.image.lqip,
+      r2,
       hotspot:
         raw.image.hotspot &&
         typeof raw.image.hotspot.x === 'number' &&
@@ -403,6 +422,7 @@ function paginatePhotos(photos: Photo[], filters: PhotoFilters) {
 
 const photoFieldsProjection = `
   "id": _id,
+  r2{prefix,widths},
   "slug": slug.current,
   archived,
   title,
@@ -422,15 +442,13 @@ const photoFieldsProjection = `
   shutterSpeed,
   aperture,
   "image": image{
-    "url": asset->url,
+    "hash": asset->sha1hash,
     "width": asset->metadata.dimensions.width,
     "height": asset->metadata.dimensions.height,
     "format": asset->extension,
     "bytes": asset->size,
-    "lqip": asset->metadata.lqip,
     "palette": asset->metadata.palette,
-    "exif": asset->metadata.exif,
-    "location": asset->metadata.location,
+    "exif": asset->metadata.exif{Model, Make, LensModel, Lens, FocalLength, ISO, ISOSpeedRatings, PhotographicSensitivity, ExposureTime, FNumber, DateTimeOriginal},
     hotspot
   },
   _updatedAt
@@ -527,8 +545,13 @@ const worldsQuery = defineQuery(`*[_type == "world"] | order(sortOrder asc, name
   }
 }`)
 
-const allPhotosQuery = `*[_type == "photo"]{${photoFieldsProjection}}`
-const photoBySlugQuery = `*[_type == "photo" && slug.current == $slug][0]{${photoFieldsProjection}}`
+const photoFilter = '_type == "photo" && (!defined(worldRef) || worldRef->status == "active")'
+// Fetch bounded pages by document ID, then apply the editorial ordering once.
+const batchSize = 200
+const allPhotosQuery = `*[${photoFilter} && archived != true && _id > $lastId] | order(_id asc)[0...${batchSize}]{${photoFieldsProjection}}`
+const changedPhotosQuery = `*[_type == "photo" && _updatedAt > $since]{${photoFieldsProjection}}`
+const photosBySlugsQuery = `*[${photoFilter} && slug.current in $slugs]{${photoFieldsProjection}}`
+const photoBySlugQuery = `*[${photoFilter} && slug.current == $slug][0]{${photoFieldsProjection}}`
 
 async function fetchSanityDocument<T>(query: string, params?: Record<string, unknown>) {
   if (isLocalArchiveMode()) {
@@ -563,34 +586,25 @@ async function fetchSanityDocument<T>(query: string, params?: Record<string, unk
   }
 }
 
-async function getAllPhotos(): Promise<Photo[]> {
-  if (isLocalArchiveMode()) {
-    return fixturePhotos
+const photosCache = cachedRead(async () => {
+  const photos: Photo[] = []
+  let lastId = ''
+  for (;;) {
+    const rows: SanityRawPhoto[] =
+      (await fetchSanityDocument<SanityRawPhoto[]>(allPhotosQuery, { lastId })) ?? []
+    for (const row of rows) {
+      const photo = normalizeSanityPhoto(row)
+      if (photo) photos.push(photo)
+    }
+    if (rows.length < batchSize) break
+    const next = rows.at(-1)?.id
+    if (!next || next === lastId) throw Error('Invalid Sanity photo cursor')
+    lastId = next
   }
+  return photos.sort(comparePhotos)
+})
 
-  if (allPhotosCache && allPhotosCache.expiresAt > Date.now()) {
-    return allPhotosCache.photos
-  }
-
-  const rows = await fetchSanityDocument<SanityRawPhoto[]>(allPhotosQuery)
-  const photos = (rows ?? [])
-    .map((row) => normalizeSanityPhoto(row))
-    .filter((photo): photo is Photo => Boolean(photo))
-    .sort(comparePhotos)
-
-  allPhotosCache = { photos, expiresAt: Date.now() + PHOTO_CACHE_TTL_MS }
-  return photos
-}
-
-async function getAllWorlds(): Promise<World[]> {
-  if (isLocalArchiveMode()) {
-    return fixtureWorlds
-  }
-
-  if (allWorldsCache && allWorldsCache.expiresAt > Date.now()) {
-    return allWorldsCache.worlds
-  }
-
+const worldsCache = cachedRead(async () => {
   const rows = await fetchSanityDocument<WorldsQueryResult>(worldsQuery)
   const worlds = (rows ?? [])
     .map((row) => normalizeSanityWorld(row))
@@ -600,8 +614,15 @@ async function getAllWorlds(): Promise<World[]> {
   // Migration-safe: a connected dataset created before the world document type
   // was introduced keeps its existing navigation until editors publish worlds.
   const resolved = worlds.length > 0 ? worlds : fixtureWorlds
-  allWorldsCache = { worlds: resolved, expiresAt: Date.now() + PHOTO_CACHE_TTL_MS }
   return resolved
+})
+
+async function getAllPhotos() {
+  return isLocalArchiveMode() ? fixturePhotos : photosCache.read()
+}
+
+async function getAllWorlds() {
+  return isLocalArchiveMode() ? fixtureWorlds : worldsCache.read()
 }
 
 export function createSanityProvider(): SanityProvider {
@@ -724,7 +745,20 @@ export function createSanityProvider(): SanityProvider {
     },
     async searchPhotos(filters) {
       const photos = await getAllPhotos()
-      return paginatePhotos(photos, filters)
+      return paginatePhotos(
+        photos.filter((photo) => photo.status === 'published' && photo.alt.trim()),
+        filters
+      )
+    },
+    async getPhotosBySlugs(slugs) {
+      if (!slugs.length) return []
+      const photos = isLocalArchiveMode()
+        ? fixturePhotos
+        : ((await fetchSanityDocument<SanityRawPhoto[]>(photosBySlugsQuery, { slugs })) ?? [])
+            .map(normalizeSanityPhoto)
+            .filter((photo): photo is Photo => Boolean(photo))
+      const bySlug = new Map(photos.map((photo) => [photo.slug, photo]))
+      return slugs.flatMap((slug) => bySlug.get(slug) ?? [])
     },
     async getPhotoBySlug(slug) {
       if (isLocalArchiveMode()) {
@@ -736,6 +770,15 @@ export function createSanityProvider(): SanityProvider {
       return raw ? normalizeSanityPhoto(raw) : null
     },
     async listChangedPhotos(sinceIso) {
+      // Include archived and hidden frames so their previous public paths are invalidated.
+      if (!isLocalArchiveMode()) {
+        const rows = await fetchSanityDocument<SanityRawPhoto[]>(changedPhotosQuery, {
+          since: sinceIso,
+        })
+        return (rows ?? [])
+          .map(normalizeSanityPhoto)
+          .filter((photo): photo is Photo => Boolean(photo))
+      }
       const photos = await getAllPhotos()
 
       return photos.filter((photo) => {

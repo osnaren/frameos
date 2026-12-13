@@ -104,9 +104,8 @@ export function ArchiveLightbox({
       for (const neighbour of neighbours) {
         preloadPhoto(
           resolvePhotoSources({
-            publicId: neighbour.photo.publicId,
             preset: 'detail',
-            hotspot: neighbour.photo.image?.hotspot,
+            r2: neighbour.photo.image?.r2,
           }),
           lightboxSizes(neighbour.photo)
         )

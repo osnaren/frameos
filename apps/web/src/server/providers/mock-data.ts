@@ -50,7 +50,7 @@ export const fixtureSiteSettings: SiteSettings = {
     title: 'FrameOS — Pocket Worlds',
     description:
       'A personal archive of things noticed and photographed on a phone: travel, temples, small wonders, living things, and food.',
-    imagePublicId: heroPhotos[0]?.publicId,
+    imagePublicId: heroPhotos[0]?.slug,
   },
 }
 
@@ -68,7 +68,7 @@ export const fixtureHomePage: HomePageContent = {
     title: 'FrameOS — Pocket Worlds',
     description:
       'A world noticed through a pocket-sized frame: travel, temples, small wonders, living things, and food, photographed entirely on a phone.',
-    imagePublicId: heroPhotos[0]?.publicId,
+    imagePublicId: heroPhotos[0]?.slug,
   },
 }
 
@@ -84,7 +84,7 @@ export const fixtureAboutPage: AboutPageContent = {
     title: 'Field Notes — FrameOS',
     description:
       'Who is behind FrameOS, why the archive is mobile-only, and what tends to get noticed.',
-    imagePublicId: heroPhotos[0]?.publicId,
+    imagePublicId: heroPhotos[0]?.slug,
   },
 }
 

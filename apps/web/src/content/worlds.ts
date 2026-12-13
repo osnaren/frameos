@@ -4,8 +4,8 @@
  * This module is the editorial source for the launch archive: world
  * definitions (name, statement, mood, motion signature) and per-photo
  * editorial data (title, alt, caption, ordering). Physical image data
- * (dimensions, palettes, placeholders, variant widths, and any real
- * camera/lens/exposure/GPS/capture-date EXIF found in the source file)
+ * (dimensions, palettes, variant widths, and any real
+ * camera/lens/exposure/capture-date EXIF found in the source file)
  * comes from the generated photo-manifest.json; run
  * `node scripts/build-photo-assets.mjs` after changing source photos.
  *
@@ -13,7 +13,10 @@
  * photograph. Locations, dates, and equipment are intentionally absent
  * unless supplied — nothing here is invented.
  */
+import { variantUrl, type Delivery } from '@/lib/r2'
+
 import manifest from './photo-manifest.json'
+import deliveries from './r2-fixtures.json'
 
 import type { World } from '@/types/content'
 import type { Photo } from '@/types/photo'
@@ -311,7 +314,6 @@ export interface ManifestEntry {
   height: number
   hidden: boolean
   widths: number[]
-  placeholder: string
   palette: string[]
   /** Real EXIF, extracted by scripts/build-photo-assets.mjs — absent when the source has none. */
   camera?: string
@@ -320,23 +322,10 @@ export interface ManifestEntry {
   iso?: string
   shutterSpeed?: string
   aperture?: string
-  gps?: string
   captureDate?: string
 }
 
 const manifestPhotos = manifest.photos as Record<string, ManifestEntry>
-
-export function getManifestEntry(id: string): ManifestEntry | null {
-  return manifestPhotos[id] ?? null
-}
-
-export const LOCAL_PUBLIC_ID_PREFIX = 'local/'
-
-export function localPhotoId(publicId: string) {
-  return publicId.startsWith(LOCAL_PUBLIC_ID_PREFIX)
-    ? publicId.slice(LOCAL_PUBLIC_ID_PREFIX.length)
-    : null
-}
 
 /** A generation timestamp for cursor ordering only — never shown as a capture date. */
 const ARCHIVE_CREATED_AT = '2026-01-01T00:00:00.000Z'
@@ -350,8 +339,11 @@ export const curatedPhotos: Photo[] = editorial.map((entry) => {
     )
   }
 
+  const r2 = (deliveries as Partial<Record<string, Delivery>>)[entry.id]
+  if (!entry.hidden && !r2) throw Error(`Missing R2 fixture for ${entry.id}`)
   return {
-    publicId: `${LOCAL_PUBLIC_ID_PREFIX}${entry.id}`,
+    publicId: r2 ? variantUrl(r2) : '',
+    image: { r2 },
     slug: entry.id,
     status: entry.hidden ? 'draft' : 'published',
     title: entry.title,
@@ -376,7 +368,6 @@ export const curatedPhotos: Photo[] = editorial.map((entry) => {
       iso: asset.iso,
       shutterSpeed: asset.shutterSpeed,
       aperture: asset.aperture,
-      gps: asset.gps,
       palette: asset.palette.length > 0 ? asset.palette : undefined,
     },
   }

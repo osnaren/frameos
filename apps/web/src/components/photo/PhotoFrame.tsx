@@ -42,12 +42,12 @@ export function PhotoFrame({
         style={{ viewTransitionName: `photo-${photo.slug.replace(/[^a-z0-9-]/gi, '')}` }}
       >
         <PhotoImage
-          publicId={photo.publicId}
           alt={photo.alt}
           preset={preset}
           sizes={sizes}
           priority={priority}
-          lqip={photo.image?.lqip}
+
+          r2={photo.image?.r2}
           hotspot={photo.image?.hotspot}
           className={imageClassName ?? 'h-auto w-full'}
         />

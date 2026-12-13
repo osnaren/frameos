@@ -352,15 +352,15 @@ export function ZoomablePhoto({
         style={{ transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})` }}
       >
         <PhotoImage
-          publicId={photo.publicId}
           alt={photo.alt}
           preset="detail"
           sizes={zoomedSizes}
           priority={priority}
           intrinsicWidth={width || undefined}
           intrinsicHeight={height || undefined}
-          lqip={photo.image?.lqip}
+
           palette={photo.metadata.palette}
+          r2={photo.image?.r2}
           hotspot={photo.image?.hotspot}
           className="zoomable-photo__image"
         />

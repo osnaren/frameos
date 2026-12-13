@@ -428,12 +428,12 @@ export function WorldDome({ world, photos }: { world: World; photos: Photo[] }) 
                   blank mid-spin. */}
                 <span className="pocket-frame world-dome__clip">
                   <PhotoImage
-                    publicId={tile.photo.publicId}
                     alt=""
                     preset="gallery"
                     sizes="220px"
-                    lqip={tile.photo.image?.lqip}
+
                     palette={tile.photo.metadata.palette}
+                    r2={tile.photo.image?.r2}
                     hotspot={tile.photo.image?.hotspot}
                     className="h-full w-full object-cover"
                   />

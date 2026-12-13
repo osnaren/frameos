@@ -79,6 +79,10 @@ export type Photo = {
   iso?: string
   shutterSpeed?: string
   aperture?: string
+  r2?: {
+    prefix?: string
+    widths?: Array<number>
+  }
   sortOrder?: number
 }
 
@@ -435,8 +439,7 @@ export type WorldsQueryResult = Array<{
 }>
 
 // Query TypeMap
-import '@sanity/client'
-declare module '@sanity/client' {
+declare global {
   interface SanityQueries {
     '*[_type == "siteSettings"][0]{\n  brandMark,\n  title,\n  description,\n  location,\n  email,\n  socials[]{\n    label,\n    href\n  },\n  seo{\n    title,\n    description,\n    imagePublicId\n  }\n}': SiteSettingsQueryResult
     '*[_type == "homePage"][0]{\n  eyebrow,\n  headline,\n  intro,\n  cta{\n    label,\n    href\n  },\n  featuredPhotos[]->{\n    "slug": slug.current\n  },\n  seo{\n    title,\n    description,\n    imagePublicId\n  }\n}': HomePageQueryResult
@@ -444,4 +447,8 @@ declare module '@sanity/client' {
     '*[_type == "contactPage"][0]{\n  headline,\n  body,\n  email,\n  socials[]{\n    label,\n    href\n  },\n  seo{\n    title,\n    description,\n    imagePublicId\n  }\n}': ContactPageQueryResult
     '*[_type == "world"] | order(sortOrder asc, name asc){\n  "slug": slug.current,\n  name,\n  line,\n  description,\n  sortOrder,\n  status,\n  planet{\n    horizon,\n    photo->{\n      "slug": slug.current\n    }\n  },\n  heroPhoto->{\n    "slug": slug.current\n  },\n  mood{\n    wash,\n    deep,\n    accent\n  },\n  seo{\n    title,\n    description,\n    imagePublicId\n  }\n}': WorldsQueryResult
   }
+}
+// Lets @sanity/client releases that predate the global registry read it too
+declare module '@sanity/client' {
+  interface SanityQueries extends globalThis.SanityQueries {}
 }

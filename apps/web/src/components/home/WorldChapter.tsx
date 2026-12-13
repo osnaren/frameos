@@ -231,13 +231,13 @@ export function WorldChapter({
       <div className="chapter__stage">
         <div className="chapter__photo">
           <PhotoImage
-            publicId={stage.publicId}
             alt={stage.alt}
             preset="detail"
             sizes="100vw"
             intrinsicWidth={stage.metadata.width}
             intrinsicHeight={stage.metadata.height}
-            lqip={stage.image?.lqip}
+
+            r2={stage.image?.r2}
             hotspot={stage.image?.hotspot}
             className="chapter__photo-image"
           />
@@ -320,11 +320,11 @@ export function WorldChapter({
                     aria-label={photo.title}
                   >
                     <PhotoImage
-                      publicId={photo.publicId}
                       alt=""
                       preset="thumb"
                       sizes="72px"
-                      lqip={photo.image?.lqip}
+
+                      r2={photo.image?.r2}
                       hotspot={photo.image?.hotspot}
                       className="chapter__thumb-image"
                     />

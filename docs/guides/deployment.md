@@ -38,7 +38,7 @@ SAMEORIGIN` and a closed `Permissions-Policy`. Hashed build assets and fonts
   ([../architecture/caching-and-webhooks.md](../architecture/caching-and-webhooks.md)).
 - **SEO.** Every route has a title, description, canonical, Open Graph and
   Twitter card (photo pages share the photo itself; worlds share their cover;
-  other pages fall back to `public/og-default.jpg`), and JSON-LD (`WebSite` and
+  other pages fall back to `the default JPEG on R2`), and JSON-LD (`WebSite` and
   `Person` on the home page (referenced from every other graph), `Photograph` on photo pages, `CollectionPage` on worlds
   and the Index). Logic lives in `src/lib/seo.ts`.
 - **`/sitemap.xml` and `/robots.txt`** are generated from the repository: every
@@ -97,7 +97,7 @@ redeploy.
 | Service            | Free tier                                                                      | Notes                                                                                                                                                                                                          |
 | ------------------ | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Vercel Hobby       | Cron: 1×/day max. Function usage: generous for a personal portfolio's traffic. | CDN caching (`s-maxage`/`stale-while-revalidate`) works on all plans, including Hobby.                                                                                                                         |
-| Sanity Free        | 100GB asset storage, 100GB bandwidth/month, included image transform pipeline  | Covers photo storage _and_ delivery — no separate image CDN needed.                                                                                                                                            |
+| Sanity Free        | 100GB asset storage, 100GB bandwidth/month, included image transform pipeline  | Studio previews and metadata. Public delivery uses Cloudflare R2.                                                                                                                                              |
 | Upstash Redis Free | 10,000 commands/day                                                            | Comfortably covers webhook idempotency/ordering for a personal portfolio's webhook volume. Optional — the app degrades gracefully to an in-memory store without it (safe, just not shared across cold starts). |
 
 ## Keeping the dataset private
