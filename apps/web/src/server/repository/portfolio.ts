@@ -561,9 +561,11 @@ export function createPortfolioRepository(): PortfolioRepository {
           degraded = true
         }
       } else if (documentId === 'world') {
+        // Hiding or showing a world changes which photos Home and Notes may show.
         tags.add('worlds')
         tags.add('gallery')
         tags.add('page:home')
+        tags.add('page:about')
       } else if (documentId) {
         getPageTags(documentId).forEach((tag) => tags.add(tag))
       } else {
@@ -590,9 +592,10 @@ export function createPortfolioRepository(): PortfolioRepository {
       let degraded = false
 
       try {
-        const [changedDocuments, changedPhotos] = await Promise.all([
+        const [changedDocuments, changedPhotos, changedSlugs] = await Promise.all([
           sanityProvider.listChangedDocuments(sinceIso),
           sanityProvider.listChangedPhotos(sinceIso),
+          sanityProvider.listChangedPhotoSlugs?.(sinceIso) ?? Promise.resolve([]),
         ])
 
         changedDocuments.forEach((documentId) => {
@@ -602,6 +605,7 @@ export function createPortfolioRepository(): PortfolioRepository {
             tags.add('worlds')
             tags.add('gallery')
             tags.add('page:home')
+            tags.add('page:about')
           } else {
             getPageTags(documentId).forEach((tag) => tags.add(tag))
           }
@@ -611,11 +615,16 @@ export function createPortfolioRepository(): PortfolioRepository {
           getPhotoTags(photo).forEach((tag) => tags.add(tag))
         })
 
+        // A changed photo that can't be shown right now (say, a new asset
+        // still waiting for its R2 copy) still needs its old pages refreshed.
+        const shownSlugs = new Set(changedPhotos.map((photo) => photo.slug))
+        changedSlugs
+          .filter((slug) => !shownSlugs.has(slug))
+          .forEach((slug) => tags.add(`photo:${slug}`))
+
         degraded =
-          (await addCuratedPageTags(
-            changedPhotos.map((photo) => photo.slug),
-            tags
-          )) || degraded
+          (await addCuratedPageTags([...new Set([...shownSlugs, ...changedSlugs])], tags)) ||
+          degraded
       } catch (error) {
         degraded = true
         captureException(error, {

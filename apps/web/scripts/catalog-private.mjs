@@ -6,7 +6,13 @@ import sharp from 'sharp'
 const root = process.argv[2]
 if (!root || !path.isAbsolute(root)) throw Error('Supply an absolute private review directory')
 const webRoot = path.resolve(import.meta.dirname, '..')
-if (path.resolve(root).toLowerCase().startsWith(path.resolve(webRoot, '../..').toLowerCase())) {
+const repoRoot = path.resolve(webRoot, '../..')
+// Inside means the repository itself or anything below it; a sibling such as
+// `frameos-private` is outside. Compared case-insensitively for Windows paths.
+const fromRepo = path.relative(repoRoot.toLowerCase(), path.resolve(root).toLowerCase())
+const outside =
+  fromRepo === '..' || fromRepo.startsWith('..' + path.sep) || path.isAbsolute(fromRepo)
+if (!outside) {
   throw Error('Private reviews must live outside the repository')
 }
 async function difference(seed, original) {
@@ -27,11 +33,22 @@ async function difference(seed, original) {
 const read = (name) => JSON.parse(fs.readFileSync(path.join(root, name), 'utf8'))
 const q =
   '*[_type=="photo"]{_id,"slug":slug.current,"asset":image.asset._ref,"world":worldRef->slug.current,title,alt,camera,lens,focalLength,iso,aperture,shutterSpeed,captureDate,locationLabel,r2{prefix,widths}}'
-const data = await fetch(
-  'https://1tyt8kvt.api.sanity.io/v2025-02-19/data/query/production?query=' + encodeURIComponent(q)
-).then((r) => r.json())
+// A private dataset needs a read token (SANITY_API_TOKEN, as the web app uses);
+// a public one works without it.
+const token = process.env.SANITY_API_TOKEN
+const response = await fetch(
+  'https://1tyt8kvt.api.sanity.io/v2025-02-19/data/query/production?query=' + encodeURIComponent(q),
+  token ? { headers: { Authorization: `Bearer ${token}` } } : undefined
+)
+if (!response.ok)
+  throw Error(
+    `Sanity query failed (${response.status})${token ? '' : '. Set SANITY_API_TOKEN for a private dataset'}`
+  )
+const data = await response.json()
 if (!data.result?.length || data.result.some((doc) => !/^[a-z0-9][a-z0-9-]*$/.test(doc.slug)))
-  throw Error('Invalid or missing photo list')
+  throw Error(
+    `Invalid or missing photo list${token ? '' : '. Set SANITY_API_TOKEN for a private dataset'}`
+  )
 const docs = new Map(data.result.map((d) => [d.slug, d]))
 if (docs.size !== data.result.length) throw Error('Duplicate Sanity slugs')
 const selections = new Map(
@@ -93,6 +110,12 @@ for (const [slug, doc] of docs) {
           iptc: true,
           xmp: true,
           mergeOutput: false,
+        }),
+        // The camera's own wall-clock time and offset, as raw strings: exifr's Date
+        // objects follow this machine's time zone, which can shift the day.
+        localTime: await exifr.parse(b, {
+          pick: ['DateTimeOriginal', 'OffsetTimeOriginal'],
+          reviveValues: false,
         }),
       }
     }

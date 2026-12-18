@@ -11,20 +11,29 @@ Run these commands from the repository root in PowerShell. Set the paths to the 
 ```powershell
 $env:FRAMEOS_REVIEW_DIR = 'D:\Private\FrameOS\review'
 $env:FRAMEOS_EXPORTS = 'D:\Private\FrameOS\exports'
+# Only for a private dataset: a Sanity token with read access (Viewer role).
+$env:SANITY_API_TOKEN = '<read token>'
 node apps/web/scripts/catalog-private.mjs $env:FRAMEOS_REVIEW_DIR
 ```
+
+The catalog and the R2 sync read Sanity directly. A public dataset needs no token. For a private dataset, set `SANITY_API_TOKEN` to a read token from the project's API settings in the same session; without it both scripts stop with an empty photo list. Keep the token out of the repository and the review directory.
 
 Store reference WebPs at `seeds/<slug>.webp` in the private directory for visual comparisons. The private catalog joins reviews to published Sanity IDs, source checksums, available EXIF including GPS, CDN URLs and optional `selected.json` and `edits/recipes.json` arrays keyed by slug. The pixel difference is a visual review aid. Check discrepancies manually. Never publish the review directory or copy it into a deployment.
 
 ## Fill missing fields
 
-For existing photos, create `backfill.json` in the review directory. Map each confirmed slug to a safe public place name or null. Omit unconfirmed matches entirely. The script checks the original checksum, ISO, current asset, draft and revision, then fills only absent capture fields. If the camera clock lacks a recorded offset, verify the date manually in Studio.
+For existing photos, create `backfill.json` in the review directory. Map each confirmed slug to a safe public place name or null. Omit unconfirmed matches entirely. The script checks the original checksum, ISO, current asset, draft and revision, then fills only absent capture fields. It writes the capture date in the camera's own time with its recorded offset (for example `2024-03-05T23:30:00+05:30`), so the day shown on the site doesn't depend on the time zone of the machine that ran the catalog. Re-run the catalog first if it was made before this change. If the camera clock lacks a recorded offset, verify the date manually in Studio.
+
+Earlier runs could store a capture date shifted by the catalog machine's time zone. To replace those with the offset-correct value, add `--correct-dates`; it changes only capture dates that differ and still fills other fields only when they are empty.
 
 ```powershell
 Push-Location apps/studio
 & ./node_modules/.bin/sanity.cmd exec scripts/backfill-capture.ts --with-user-token
 # After reviewing the dry run
 & ./node_modules/.bin/sanity.cmd exec scripts/backfill-capture.ts --with-user-token -- --apply
+# Optional: also correct capture dates written by earlier runs
+& ./node_modules/.bin/sanity.cmd exec scripts/backfill-capture.ts --with-user-token -- --correct-dates
+& ./node_modules/.bin/sanity.cmd exec scripts/backfill-capture.ts --with-user-token -- --correct-dates --apply
 Pop-Location
 ```
 

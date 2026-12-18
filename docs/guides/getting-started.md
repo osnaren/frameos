@@ -33,8 +33,8 @@ you develop UI/layout work without needing a Sanity project at all.
 
 ## Adding your own photos to the fixture archive
 
-The bundled archive is generated from local originals that are **never
-committed** (`apps/web/photo-source/` is git-ignored):
+The bundled archive's metadata is generated from local originals that are
+**never committed** (`apps/web/photo-source/` is git-ignored):
 
 ```bash
 # from the repository root, put source photos in apps/web/photo-source/, then:
@@ -60,8 +60,13 @@ This script (`apps/web/scripts/build-photo-assets.mjs`):
 | `captureDate`                                    | EXIF `DateTimeOriginal`                                             |
 | `palette`                                        | Computed from the image itself, not EXIF                            |
 
-This fixture pipeline is entirely independent of Sanity — it's a
-zero-account way to run, demo, and develop the site.
+This pipeline needs no accounts, but it only refreshes the manifest's
+measurements and capture data. The fixture archive loads its pictures from
+fixed CDN addresses listed in `src/content/r2-fixtures.json`, so a replaced or
+added source image won't appear on the local site on its own. To show a new
+photograph, publish it through Sanity and the R2 sync described in
+[Source review and R2 publishing](photo-publishing.md); the site hides any
+photo without a verified R2 copy.
 
 ## Validating your changes
 

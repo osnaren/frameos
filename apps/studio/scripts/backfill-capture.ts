@@ -20,7 +20,27 @@ type Entry = {
     file: string
     sha256: string
     exif?: {ifd0?: {Model?: string; Make?: string}; exif?: Capture}
+    /** Raw EXIF strings, e.g. "2024:03:05 23:30:00" and "+05:30" (newer catalogs only). */
+    localTime?: {DateTimeOriginal?: unknown; OffsetTimeOriginal?: unknown}
   }
+}
+
+/**
+ * The capture time as the camera recorded it, with its own offset, e.g.
+ * "2024-03-05T23:30:00+05:30". Built from the raw EXIF strings so the day
+ * never shifts with the time zone of the machine that made the catalog.
+ */
+function localCaptureDate(local: NonNullable<Entry['source']>['localTime']) {
+  const date =
+    typeof local?.DateTimeOriginal === 'string'
+      ? local.DateTimeOriginal.trim().match(/^(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})$/)
+      : null
+  const offset =
+    typeof local?.OffsetTimeOriginal === 'string' ? local.OffsetTimeOriginal.trim() : ''
+  if (!date || !/^[+-]\d{2}:\d{2}$/.test(offset)) return undefined
+  const [, year, month, day, hour, minute, second] = date
+  const value = `${year}-${month}-${day}T${hour}:${minute}:${second}${offset}`
+  return Number.isFinite(Date.parse(value)) ? value : undefined
 }
 
 function captureFields(source: NonNullable<Entry['source']>, locationLabel?: string) {
@@ -40,14 +60,14 @@ function captureFields(source: NonNullable<Entry['source']>, locationLabel?: str
   const seconds = exif.ExposureTime
   if (seconds && seconds > 0)
     result.shutterSpeed = seconds < 0.5 ? `1/${Math.round(1 / seconds)}s` : `${seconds}s`
-  if (
-    exif.OffsetTimeOriginal &&
-    exif.DateTimeOriginal &&
-    Number.isFinite(Date.parse(exif.DateTimeOriginal))
-  )
-    result.captureDate = exif.DateTimeOriginal
+  // Only from the raw strings: exif.DateTimeOriginal was revived in the
+  // catalog machine's time zone and turned into UTC text, which can move the day.
+  const captureDate = localCaptureDate(source.localTime)
+  if (captureDate) result.captureDate = captureDate
   return result
 }
+
+const correctDates = process.argv.includes('--correct-dates')
 
 async function main() {
   const root = process.env.FRAMEOS_REVIEW_DIR
@@ -90,11 +110,29 @@ async function main() {
       doc.image?.asset?._ref !== sanity.asset
     )
       throw Error(`Review current document and drafts for ${slug}`)
+    if (!source.localTime && source.exif?.exif?.DateTimeOriginal)
+      console.warn(`${slug}: re-run catalog-private to read its capture date safely`)
+    // --correct-dates replaces a capture date stored by older runs, which could
+    // be a day off; every other field is still only filled when missing.
+    const correctedDate =
+      correctDates &&
+      fields.captureDate &&
+      doc.captureDate != null &&
+      doc.captureDate !== fields.captureDate
+        ? fields.captureDate
+        : undefined
     for (const key of Object.keys(fields)) if (doc[key] != null) delete fields[key]
-    if (!Object.keys(fields).length) continue
-    tx.patch(doc._id, (patch) => patch.ifRevisionId(doc._rev).setIfMissing(fields))
+    if (!Object.keys(fields).length && !correctedDate) continue
+    tx.patch(doc._id, (patch) => {
+      const guarded = patch.ifRevisionId(doc._rev).setIfMissing(fields)
+      return correctedDate ? guarded.set({captureDate: correctedDate}) : guarded
+    })
     count++
-    console.log(slug, fields)
+    console.log(
+      slug,
+      fields,
+      correctedDate ? `captureDate ${doc.captureDate} -> ${correctedDate}` : '',
+    )
   }
   if (count && process.argv.includes('--apply'))
     console.log('Applied', count, (await tx.commit()).transactionId)
