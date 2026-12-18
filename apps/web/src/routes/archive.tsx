@@ -367,7 +367,7 @@ function ArchiveRoute() {
           <Link
             to="/"
             hash="worlds"
-            className="enter-focus link-glow text-sm font-semibold text-(--muted-strong)"
+            className="enter-focus link-glow inline-flex min-h-6 items-center text-sm font-semibold text-(--muted-strong)"
             style={{ '--enter-delay': '120ms' } as React.CSSProperties}
           >
             Back to the worlds →

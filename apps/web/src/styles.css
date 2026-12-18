@@ -2607,7 +2607,7 @@ a:focus-visible .frame-corners {
   display: inline-flex;
   max-width: min(100%, 22rem);
   align-items: baseline;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 0.55rem;
   padding: 0.75rem 0.8rem;
   border-top: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
@@ -3928,6 +3928,9 @@ a:focus-visible .frame-corners {
 }
 
 .archive-clear {
+  display: inline-flex;
+  min-height: 1.5rem;
+  align-items: center;
   color: var(--muted-strong);
   font-family: var(--font-mono);
   font-size: 0.66rem;
@@ -4241,7 +4244,8 @@ a:focus-visible .frame-corners {
 .archive-lightbox-chrome {
   display: flex;
   justify-content: space-between;
-  padding-right: 5.5rem;
+  gap: 1.5rem;
+  padding-right: 7.5rem;
   color: rgba(244, 240, 232, 0.58);
   font-family: var(--font-mono);
   font-size: 0.62rem;
@@ -4502,7 +4506,7 @@ a:focus-visible .frame-corners {
   }
 
   .archive-lightbox-photo {
-    --zoom-max-h: 58dvh;
+    --zoom-max-h: 64dvh;
   }
 
   .archive-lightbox-hint {
@@ -4830,6 +4834,7 @@ a:focus-visible .frame-corners {
 
 .cinematic-footer-top {
   display: inline-flex;
+  min-height: 1.5rem;
   align-items: center;
   gap: 0.5rem;
   justify-self: end;
@@ -4921,6 +4926,11 @@ a:focus-visible .frame-corners {
 /* ================================================================
    SIGNAL — a quiet transmission frame
    ================================================================ */
+
+/* The signal page runs dark straight into the dark footer: no cream band. */
+#main-content:has(> .signal-page) {
+  padding-bottom: 0;
+}
 
 .signal-page {
   position: relative;

@@ -13,6 +13,9 @@ export function NotFound() {
 
   return (
     <section className="relative mx-auto flex min-h-[60svh] max-w-2xl items-center justify-center overflow-clip px-6 py-14 sm:px-10">
+      {/* React hoists these into <head>; the 404 status already keeps it out of search. */}
+      <title>Not found — FrameOS</title>
+      <meta name="robots" content="noindex" />
       <span aria-hidden="true" className="not-found-safelight" />
       <motion.div
         className="surface-panel relative flex flex-col items-center gap-7 rounded-3xl px-6 py-14 text-center sm:px-10"

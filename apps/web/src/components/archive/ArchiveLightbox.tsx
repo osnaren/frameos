@@ -136,6 +136,12 @@ export function ArchiveLightbox({
           overlayClassName="archive-lightbox-overlay"
           className="archive-lightbox-content"
           style={{ '--lightbox-accent': world?.mood.accent ?? '#e0a65a' } as React.CSSProperties}
+          onOpenAutoFocus={(event) => {
+            // Land on the dialog itself, not its first button, so no focus ring
+            // flashes on open; arrows, zoom keys and Tab all work from here.
+            event.preventDefault()
+            if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
+          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault()
             if (lastSlug.current) onRestoreFocus(lastSlug.current)

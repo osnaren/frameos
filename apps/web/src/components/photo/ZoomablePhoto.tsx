@@ -62,6 +62,7 @@ export function ZoomToggle({
       type="button"
       className={className}
       aria-pressed={zoomed}
+      aria-label={zoomed ? 'Fit to screen' : 'Zoom in'}
       aria-keyshortcuts="+ - 0"
       onClick={() => onZoomChange(zoomed ? IDENTITY_ZOOM : { scale: STEP_ZOOM, x: 0, y: 0 })}
     >
