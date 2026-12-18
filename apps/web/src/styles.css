@@ -340,6 +340,12 @@ img {
    loaded (SSR, cache) are marked `instant` and skip the animation. Components
    that tint a photo set `--photo-filter` instead of `filter`, so the develop
    composes with their look rather than overriding it. */
+/* If a file can't load, keep the colour placeholder and hide the browser's
+   broken-image text; screen readers still get the alt text. */
+img.photo-image {
+  color: transparent;
+}
+
 .photo-image[data-loaded='develop'] {
   animation: photo-develop 720ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }

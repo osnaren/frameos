@@ -14,6 +14,7 @@
  * unless supplied — nothing here is invented.
  */
 import { variantUrl, type Delivery } from '@/lib/r2'
+import { publicTags } from '@/lib/tags'
 
 import manifest from './photo-manifest.json'
 import deliveries from './r2-fixtures.json'
@@ -355,7 +356,7 @@ export const curatedPhotos: Photo[] = editorial.map((entry) => {
     captureDate: asset.captureDate,
     sortOrder: entry.sortOrder,
     metadataVersion: 'v2',
-    tags: entry.tags,
+    tags: publicTags(entry.tags),
     metadata: {
       width: asset.width,
       height: asset.height,
