@@ -3,6 +3,7 @@ import { SIGNATURE_HEADER_NAME, isValidSignature } from '@sanity/webhook'
 import { defineQuery } from 'groq'
 
 import { variantUrl } from '@/lib/r2'
+import { publicTags } from '@/lib/tags'
 import { getServerEnv, hasSanityConfig } from '@/server/env'
 import { captureException, emitAlert } from '@/server/observability/error-tracker'
 import { logWarn, recordMetric } from '@/server/observability/logger'
@@ -270,7 +271,7 @@ function normalizeSanityPhoto(raw: SanityRawPhoto): Photo | null {
     captureDate: firstDefined(raw.captureDate, exif.captureDate),
     sortOrder: raw.sortOrder ?? 0,
     metadataVersion: 'v2',
-    tags: Array.isArray(raw.tags) ? raw.tags : [],
+    tags: publicTags(raw.tags),
     metadata: {
       width: raw.image.width ?? 0,
       height: raw.image.height ?? 0,

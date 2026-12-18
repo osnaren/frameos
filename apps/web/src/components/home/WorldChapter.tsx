@@ -277,7 +277,7 @@ export function WorldChapter({
           <p className="mono-label chapter__index">
             <span>World {number}</span>
             <span aria-hidden="true" className="chapter__index-rule" />
-            <span>{String(total).padStart(2, '0')} worlds</span>
+            <span>of {String(total).padStart(2, '0')}</span>
           </p>
           <h2 id={`chapter-${world.slug}-title`} className="display-font chapter__name">
             {world.name}

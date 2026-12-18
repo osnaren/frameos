@@ -24,7 +24,7 @@ export function orbitRadius(index: number, count: number) {
 /** Seconds per revolution: outer orbits are slower (a gentle nod to Kepler). */
 export function orbitPeriod(index: number, count: number) {
   const radius = orbitRadius(index, count)
-  return 150 * (radius / 26) ** 1.2
+  return 100 * (radius / 26) ** 1.2
 }
 
 export function orbitPlacement(index: number, count: number, seconds: number): OrbitPlacement {
