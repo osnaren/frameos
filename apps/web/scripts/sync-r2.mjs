@@ -12,18 +12,25 @@ const bucket = 'osnaren'
 const origin = 'https://cdn.osnaren.com'
 const apply = process.argv.includes('--apply')
 const wrangler = process.env.WRANGLER_JS
+// A private dataset needs a read token (SANITY_API_TOKEN, as the web app uses);
+// a public one works without it.
+const token = process.env.SANITY_API_TOKEN
 const client = createClient({
   projectId: '1tyt8kvt',
   dataset: 'production',
   apiVersion: '2025-02-19',
   useCdn: false,
   perspective: 'published',
+  ...(token ? { token } : {}),
 })
 const rows =
   await client.fetch(`*[_type=="photo" && archived!=true && worldRef->status=="active"]|order(_id){
   _id,"slug":slug.current,"world":worldRef->slug.current,"asset":image.asset->{_id,sha1hash,extension,"width":metadata.dimensions.width}
 }`)
-if (!rows.length) throw Error('Empty Sanity selection')
+if (!rows.length)
+  throw Error(
+    `Empty Sanity selection${token ? '' : '. Set SANITY_API_TOKEN for a private dataset'}`
+  )
 const digest = (b, algorithm = 'sha256') => createHash(algorithm).update(b).digest('hex')
 const seeds = new Map()
 async function index(dir) {

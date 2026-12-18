@@ -551,6 +551,7 @@ const photoFilter = '_type == "photo" && (!defined(worldRef) || worldRef->status
 const batchSize = 200
 const allPhotosQuery = `*[${photoFilter} && archived != true && _id > $lastId] | order(_id asc)[0...${batchSize}]{${photoFieldsProjection}}`
 const changedPhotosQuery = `*[_type == "photo" && _updatedAt > $since]{${photoFieldsProjection}}`
+const changedPhotoSlugsQuery = `*[_type == "photo" && _updatedAt > $since && defined(slug.current)].slug.current`
 const photosBySlugsQuery = `*[${photoFilter} && slug.current in $slugs]{${photoFieldsProjection}}`
 const photoBySlugQuery = `*[${photoFilter} && slug.current == $slug][0]{${photoFieldsProjection}}`
 
@@ -786,6 +787,15 @@ export function createSanityProvider(): SanityProvider {
         const updatedAt = photo.metadata.updatedAt ?? photo.metadata.createdAt
         return updatedAt > sinceIso
       })
+    },
+    async listChangedPhotoSlugs(sinceIso) {
+      if (isLocalArchiveMode()) {
+        return []
+      }
+      const slugs = await fetchSanityDocument<unknown[]>(changedPhotoSlugsQuery, {
+        since: sinceIso,
+      })
+      return (slugs ?? []).filter((slug): slug is string => typeof slug === 'string')
     },
     async listChangedDocuments(sinceIso) {
       if (isLocalArchiveMode()) {

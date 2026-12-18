@@ -101,7 +101,7 @@ dark planets, so pick another frame for those worlds.
 ### Adding a photo
 
 See [Source review and R2 publishing](photo-publishing.md) for original recovery, editing, capture data and the CDN sync.
-The Studio lists incomplete and archived photos separately. A published photograph can use Sanity delivery immediately, even before the R2 sync.
+The Studio lists incomplete and archived photos separately. Publishing in Studio is not enough on its own: the site shows a photograph only after the R2 sync has copied it to the CDN and the link step has recorded the verified copy. Until then it stays hidden. Replacing a photo's image hides it again until the next sync and link.
 
 1. **Photos → Create**, drop the image in. Sanity extracts dimensions, palette, blur
    placeholder and available EXIF automatically. Strip GPS before uploading and use a public place label.

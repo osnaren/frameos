@@ -25,6 +25,12 @@ export interface SanityProvider {
   getPhotosBySlugs: (slugs: string[]) => Promise<Photo[]>
   getPhotoBySlug: (slug: string) => Promise<Photo | null>
   listChangedPhotos: (sinceIso: string) => Promise<Photo[]>
+  /**
+   * Slugs of every photo changed since then, including ones that can't be
+   * shown (e.g. a replaced asset awaiting its R2 receipt), so their cached
+   * pages can still be refreshed.
+   */
+  listChangedPhotoSlugs?: (sinceIso: string) => Promise<string[]>
   listChangedDocuments: (sinceIso: string) => Promise<SanityDocumentId[]>
   verifyWebhook: (
     request: Request,
