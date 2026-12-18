@@ -1806,7 +1806,7 @@ a:focus-visible .frame-corners {
 }
 
 .photo-detail-media[data-orientation='portrait'] {
-  --photo-max-h: min(58svh, 40rem);
+  --photo-max-h: min(66svh, 46rem);
 }
 
 .photo-detail-stage[data-orientation='portrait'] {
@@ -5432,6 +5432,31 @@ a:focus-visible .frame-corners {
 .field-notes-lead > a:hover .field-notes-lead-image,
 .field-notes-lead > a:focus-visible .field-notes-lead-image {
   transform: scale(1.015);
+}
+
+/* The opening frame drifts a little slower than the page, like a print seen
+   through a window. Pure CSS (scroll-driven), so it costs nothing on the main
+   thread; browsers without view timelines and reduced motion keep it still. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .field-notes-lead-image {
+      animation: notes-lead-drift linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 100%;
+    }
+  }
+}
+
+@keyframes notes-lead-drift {
+  from {
+    translate: 0 -5%;
+    scale: 1.12;
+  }
+
+  to {
+    translate: 0 5%;
+    scale: 1.12;
+  }
 }
 
 .field-notes-lead figcaption {

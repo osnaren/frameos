@@ -108,7 +108,7 @@ function detailSizes(photo: Photo) {
     },
     {
       maxWidths: ['1240px', 'calc(100vw - 4rem)'],
-      maxHeights: portrait ? ['58vh', '40rem'] : ['72vh', '52rem'],
+      maxHeights: portrait ? ['66vh', '46rem'] : ['72vh', '52rem'],
     },
   ])
 }
@@ -416,6 +416,7 @@ function PhotoDetailRoute() {
                 replace
                 state={carryPhotoOrigin(storedOrigin)}
                 className="photo-stage-nav photo-stage-nav--previous"
+                data-magnetic
                 aria-label={`Previous photograph: ${previous.title}`}
                 aria-keyshortcuts="ArrowLeft"
               >
@@ -473,6 +474,7 @@ function PhotoDetailRoute() {
                 replace
                 state={carryPhotoOrigin(storedOrigin)}
                 className="photo-stage-nav photo-stage-nav--next"
+                data-magnetic
                 aria-label={`Next photograph: ${next.title}`}
                 aria-keyshortcuts="ArrowRight"
               >
@@ -657,7 +659,7 @@ function PhotoDetailRoute() {
                     state={carryPhotoOrigin(storedOrigin)}
                     className="photo-more-link"
                   >
-                    <span className="pocket-frame photo-more-frame">
+                    <span className="pocket-frame photo-more-frame" data-tilt>
                       <PhotoImage
                         alt=""
                         preset="thumb"
