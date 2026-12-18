@@ -85,7 +85,7 @@ describe('collectSitemapEntries', () => {
       worlds,
       photos: [photo('the-sea')],
     }).filter((entry) => entry.loc.includes('/photos/'))
-    expect(local.images).toEqual([`${ORIGIN}/photos/the-sea/w2048.webp`])
+    expect(local.images).toEqual([photo('the-sea').publicId])
     expect(local.lastmod).toBeUndefined()
 
     const edited: Photo = {

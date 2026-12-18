@@ -1,20 +1,11 @@
-import { buildSanityImageUrl } from '@/lib/image-policy'
-import { getLocalPhotoAsset, getLocalVariantUrl } from '@/lib/local-photos'
+import { variantUrl } from '@/lib/r2'
 
 import type { Photo } from '@/types/photo'
 import type { CSSProperties } from 'react'
 
-/** A texture-sized URL for a photograph: bundled variants locally, Sanity's CDN otherwise. */
 export function photoTextureUrl(photo: Photo, width: number) {
-  return (
-    getLocalVariantUrl(photo.publicId, width) ??
-    buildSanityImageUrl({ baseUrl: photo.publicId, preset: 'detail', width })
-  )
-}
-
-/** The photo's blurred placeholder (local manifest or Sanity LQIP), if any. */
-export function photoPlaceholder(photo: Photo) {
-  return getLocalPhotoAsset(photo.publicId)?.placeholder ?? photo.image?.lqip
+  if (!photo.image?.r2) throw Error('Missing planet image receipt')
+  return variantUrl(photo.image.r2, width)
 }
 
 /** A soft palette disc that stands in for the planet until it has been painted. */

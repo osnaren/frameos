@@ -26,7 +26,7 @@ docs/
 │   ├── overview.md           System diagram, stack, layer responsibilities
 │   ├── data-layer.md         Provider/repository contracts, Photo data model, routing
 │   ├── caching-and-webhooks.md  Cache tags, invalidation, webhook flow, reconcile
-│   └── image-delivery.md     Image presets, Sanity CDN transform URLs
+│   └── image-delivery.md     Image presets, R2 variants
 ├── guides/                 How to do things
 │   ├── getting-started.md    Local dev setup, fixture mode
 │   ├── content-management.md Sanity Studio, photo schema, curation

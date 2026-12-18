@@ -22,6 +22,7 @@ export interface SanityProvider {
   listWorlds: () => Promise<World[]>
   getWorldBySlug: (slug: string) => Promise<World | null>
   searchPhotos: (filters: PhotoFilters) => Promise<{ photos: Photo[]; nextCursor?: string }>
+  getPhotosBySlugs: (slugs: string[]) => Promise<Photo[]>
   getPhotoBySlug: (slug: string) => Promise<Photo | null>
   listChangedPhotos: (sinceIso: string) => Promise<Photo[]>
   listChangedDocuments: (sinceIso: string) => Promise<SanityDocumentId[]>

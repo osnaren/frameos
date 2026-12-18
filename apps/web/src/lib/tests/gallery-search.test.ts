@@ -10,6 +10,7 @@ import {
   isInPublicWorld,
   mergeFeedPages,
   sanitizeArchiveFilters,
+  sortArchiveItems,
   summarizeArchiveFacets,
   validateGallerySearch,
 } from '@/lib/gallery-search'
@@ -62,6 +63,26 @@ describe('gallery search helpers', () => {
 })
 
 describe('Index filters', () => {
+  it('searches across subject, place and camera while keeping filters and counts scoped', () => {
+    const items = [
+      {
+        photo: {
+          ...archive[0].photo,
+          title: 'Café',
+          locationLabel: 'Kerala',
+          metadata: { camera: 'Galaxy', iso: '50' },
+        },
+      },
+      archive[1],
+    ]
+    expect(filterArchiveItems(items, { q: 'kerala CAFE galaxy ISO 50', tag: 'sea' })).toEqual([
+      items[0],
+    ])
+    expect(filterArchiveItems(items, { q: 'kerala', tag: 'water' })).toEqual([])
+    expect(summarizeArchiveFacets(items, { q: 'cafe' }).worlds).toEqual([
+      { value: 'wander', count: 1 },
+    ])
+  })
   it('combines world, tag and series filters', () => {
     expect(filterArchiveItems(archive, { tag: 'rain' }).map((entry) => entry.photo.slug)).toEqual([
       'rain-on-the-street',
@@ -117,5 +138,27 @@ describe('Index filters', () => {
     expect(merged.map((entry) => entry.photo.slug)).toEqual(
       archive.map((entry) => entry.photo.slug)
     )
+  })
+})
+
+describe('sortArchiveItems', () => {
+  const frame = (slug: string, captureDate?: string) => ({ photo: { slug, captureDate } })
+  const items = [
+    frame('a', '2024-03-01'),
+    frame('b'),
+    frame('c', '2025-01-10'),
+    frame('d', '2023-07-20'),
+    frame('e'),
+  ]
+  const slugs = (list: { photo: { slug: string } }[]) => list.map((entry) => entry.photo.slug)
+
+  it('keeps the curated order by default', () => {
+    expect(slugs(sortArchiveItems(items, undefined))).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(slugs(sortArchiveItems(items, 'curated'))).toEqual(['a', 'b', 'c', 'd', 'e'])
+  })
+
+  it('sorts by capture date with undated frames last', () => {
+    expect(slugs(sortArchiveItems(items, 'newest'))).toEqual(['c', 'a', 'd', 'b', 'e'])
+    expect(slugs(sortArchiveItems(items, 'oldest'))).toEqual(['d', 'a', 'c', 'b', 'e'])
   })
 })

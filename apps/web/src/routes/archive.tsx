@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Link, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { motion, useScroll, useTransform } from 'framer-motion'
-import { X } from 'lucide-react'
+import { ArrowDownUp, Search, Shuffle, X } from 'lucide-react'
 import { z } from 'zod'
 
 import { ArchiveLightbox } from '@/components/archive/ArchiveLightbox'
@@ -17,6 +17,7 @@ import {
   hasArchiveFilters,
   isInPublicWorld,
   sanitizeArchiveFilters,
+  sortArchiveItems,
   summarizeArchiveFacets,
   type ArchiveFilters,
 } from '@/lib/gallery-search'
@@ -40,8 +41,11 @@ const labelParam = z.string().trim().min(1).max(64).optional().catch(undefined)
 
 const archiveSearchSchema = z.object({
   world: slugParam,
+  q: labelParam,
   tag: labelParam,
   series: labelParam,
+  /** Sheet order; curated (the published order) when omitted. */
+  sort: z.enum(['newest', 'oldest']).optional().catch(undefined),
   /** The frame open in the lightbox. */
   frame: slugParam,
 })
@@ -83,7 +87,7 @@ export const Route = createFileRoute('/archive')({
       description,
       canonicalUrl,
       image,
-      robots: feed.robots,
+      robots: match.search.q ? 'noindex,follow' : feed.robots,
       jsonLd: [
         collectionPageJsonLd({
           canonicalUrl,
@@ -113,7 +117,13 @@ function withFilter(key: keyof ArchiveFilters, value: string | undefined) {
 }
 
 /** Every filter explicitly cleared (explicit `undefined`s matter for active matching). */
-const NO_FILTERS = { world: undefined, tag: undefined, series: undefined, frame: undefined }
+const NO_FILTERS = {
+  q: undefined,
+  world: undefined,
+  tag: undefined,
+  series: undefined,
+  frame: undefined,
+}
 
 /**
  * A filter link is "current" only on an exact search match: the router's
@@ -182,6 +192,7 @@ function FrameCounter({
 
 function describeFilters(filters: ArchiveFilters, world: World | null) {
   const parts = [
+    filters.q ? `matching “${filters.q}”` : null,
     filters.tag ? `tagged #${filters.tag}` : null,
     filters.series ? `in the series “${filters.series}”` : null,
     world ? `in ${world.name}` : null,
@@ -214,18 +225,21 @@ function ArchiveRoute() {
   const filters = useMemo(
     () =>
       sanitizeArchiveFilters(
-        { world: search.world, tag: search.tag, series: search.series },
+        { q: search.q, world: search.world, tag: search.tag, series: search.series },
         worldSlugs
       ),
-    [search.world, search.tag, search.series, worldSlugs]
+    [search.q, search.world, search.tag, search.series, worldSlugs]
   )
-  const items = useMemo(() => filterArchiveItems(publicItems, filters), [publicItems, filters])
+  const items = useMemo(
+    () => sortArchiveItems(filterArchiveItems(publicItems, filters), search.sort),
+    [publicItems, filters, search.sort]
+  )
   const facets = useMemo(() => summarizeArchiveFacets(publicItems, filters), [publicItems, filters])
   const activeWorld = filters.world
     ? (worlds.find((world) => world.slug === filters.world) ?? null)
     : null
   const isFiltered = hasArchiveFilters(filters)
-  const sheetKey = [filters.world, filters.series, filters.tag].join('|')
+  const sheetKey = [filters.q, filters.world, filters.series, filters.tag, search.sort].join('|')
   const tabbableSlug = items.some((item) => item.photo.slug === activeSlug)
     ? activeSlug
     : (items[0]?.photo.slug ?? null)
@@ -244,6 +258,16 @@ function ArchiveRoute() {
       resetScroll: false,
       viewTransition: false,
     })
+  }
+
+  // Ordering by date only means something once a few frames carry one.
+  const canSortByDate = items.filter((item) => item.photo.captureDate).length > 1
+
+  /** Opens a random frame from the current sheet, never the one already open. */
+  const openRandomFrame = () => {
+    const pool = items.filter((item) => item.photo.slug !== search.frame)
+    if (pool.length === 0) return
+    openFrame(pool[Math.floor(Math.random() * pool.length)].photo.slug)
   }
 
   const pageFrame = (index: number) => {
@@ -288,6 +312,7 @@ function ArchiveRoute() {
   const detailOrigin: PhotoOrigin = {
     kind: 'archive',
     filters,
+    ...(search.sort && { sort: search.sort }),
     viaHistory: openedViaPush,
   }
 
@@ -328,6 +353,9 @@ function ArchiveRoute() {
   const seriesFacets = facets.series
   const worldCount = (slug: string) =>
     facets.worlds.find((facet) => facet.value === slug)?.count ?? 0
+  const visibleWorlds = worlds.filter(
+    (world) => !filters.q || filters.world === world.slug || worldCount(world.slug) > 0
+  )
   const unavailable = feed.isDegraded && feed.items.length === 0
 
   return (
@@ -356,7 +384,7 @@ function ArchiveRoute() {
           <Link
             to="/"
             hash="worlds"
-            className="enter-focus link-glow text-sm font-semibold text-(--muted-strong)"
+            className="enter-focus link-glow inline-flex min-h-6 items-center text-sm font-semibold text-(--muted-strong)"
             style={{ '--enter-delay': '120ms' } as React.CSSProperties}
           >
             Back to the worlds →
@@ -364,6 +392,50 @@ function ArchiveRoute() {
         </header>
 
         <nav aria-label="Filter the Index" className="archive-filters">
+          <form
+            className="archive-search"
+            role="search"
+            key={filters.q ?? ''}
+            onSubmit={(event) => {
+              event.preventDefault()
+              const q = String(new FormData(event.currentTarget).get('q') ?? '').trim()
+              void navigate({
+                search: withFilter('q', q || undefined),
+                resetScroll: false,
+                viewTransition: false,
+              })
+            }}
+          >
+            <Search aria-hidden="true" size={18} />
+            <input
+              type="search"
+              name="q"
+              aria-label="Search photographs"
+              maxLength={64}
+              defaultValue={filters.q}
+              placeholder="Subject, place or camera"
+            />
+            <button type="submit">Search</button>
+          </form>
+          <select
+            aria-label="Filter by world"
+            className="archive-world-picker"
+            value={filters.world ?? ''}
+            onChange={(event) => {
+              void navigate({
+                search: withFilter('world', event.target.value || undefined),
+                resetScroll: false,
+                viewTransition: false,
+              })
+            }}
+          >
+            <option value="">All worlds · {facets.matched}</option>
+            {visibleWorlds.map((world) => (
+              <option key={world.slug} value={world.slug}>
+                {world.name} · {worldCount(world.slug)}
+              </option>
+            ))}
+          </select>
           <ul className="archive-world-filters">
             <li>
               <Link
@@ -375,10 +447,10 @@ function ArchiveRoute() {
                 className="filter-pill archive-pill"
               >
                 All
-                <span className="archive-pill-count">{facets.total}</span>
+                <span className="archive-pill-count">{facets.matched}</span>
               </Link>
             </li>
-            {worlds.map((world) => (
+            {visibleWorlds.map((world) => (
               <li key={world.slug}>
                 <Link
                   to="/archive"
@@ -444,9 +516,20 @@ function ArchiveRoute() {
             </details>
           ) : null}
 
-          {filters.tag || filters.series ? (
+          {filters.q || filters.tag || filters.series ? (
             <div className="archive-active-filters">
               <span className="mono-label">Filtered by</span>
+              {filters.q ? (
+                <Link
+                  to="/archive"
+                  search={withFilter('q', undefined)}
+                  resetScroll={false}
+                  className="archive-chip"
+                  aria-label="Remove search"
+                >
+                  “{filters.q}” <X aria-hidden="true" />
+                </Link>
+              ) : null}
               {filters.series ? (
                 <Link
                   to="/archive"
@@ -527,7 +610,7 @@ function ArchiveRoute() {
                     Remove #{filters.tag}
                   </Link>
                 ) : null}
-                {filters.world && (filters.tag || filters.series) ? (
+                {filters.world && (filters.q || filters.tag || filters.series) ? (
                   <Link to="/archive" search={withFilter('world', undefined)} resetScroll={false}>
                     Search every world
                   </Link>
@@ -539,6 +622,41 @@ function ArchiveRoute() {
             </div>
           ) : (
             <>
+              {items.length > 1 ? (
+                <div className="archive-sheet-tools">
+                  {canSortByDate || search.sort ? (
+                    <label className="archive-sort">
+                      <ArrowDownUp aria-hidden="true" />
+                      <span className="sr-only">Order frames by</span>
+                      <select
+                        value={search.sort ?? 'curated'}
+                        onChange={(event) => {
+                          const value = event.target.value
+                          void navigate({
+                            search: (previous) => ({
+                              ...previous,
+                              sort: value === 'newest' || value === 'oldest' ? value : undefined,
+                              frame: undefined,
+                            }),
+                            resetScroll: false,
+                            viewTransition: false,
+                          })
+                        }}
+                      >
+                        <option value="curated">Curated order</option>
+                        <option value="newest">Newest first</option>
+                        <option value="oldest">Oldest first</option>
+                      </select>
+                    </label>
+                  ) : (
+                    <span aria-hidden="true" />
+                  )}
+                  <button type="button" className="archive-shuffle" onClick={openRandomFrame}>
+                    <Shuffle aria-hidden="true" />
+                    Random frame
+                  </button>
+                </div>
+              ) : null}
               {/* Arrow keys are delegated from the focusable links inside (roving tabindex). */}
               {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
               <ul
@@ -613,15 +731,15 @@ function ArchiveRoute() {
                         }}
                       >
                         <PhotoImage
-                          publicId={photo.publicId}
                           alt={photo.alt}
                           preset="gallery"
                           sizes={contactSheetTileSizes(width, height)}
                           priority={index < 3}
                           intrinsicWidth={width || undefined}
                           intrinsicHeight={height || undefined}
-                          lqip={photo.image?.lqip}
+
                           palette={photo.metadata.palette}
+                          r2={photo.image?.r2}
                           hotspot={photo.image?.hotspot}
                           className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03]"
                         />
@@ -663,14 +781,18 @@ function ArchiveRoute() {
               </ul>
 
               <p className="archive-sheet-hint mono-label">
-                Arrow keys move between frames · Enter opens the viewer
+                {items.length > 1
+                  ? 'Arrow keys move between frames · Enter opens the viewer'
+                  : 'Enter opens the viewer'}
               </p>
             </>
           )}
         </section>
       </div>
 
-      <FrameCounter total={items.length} sheetRef={sheetRef} resetKey={sheetKey} />
+      {items.length > 1 && (
+        <FrameCounter total={items.length} sheetRef={sheetRef} resetKey={sheetKey} />
+      )}
       <ArchiveLightbox
         items={items}
         worlds={worlds}

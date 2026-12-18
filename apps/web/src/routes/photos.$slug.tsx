@@ -25,6 +25,7 @@ import { resolveSwipe } from '@/lib/gestures'
 import { containedImageSizes } from '@/lib/image-policy'
 import { useHydratedReducedMotion } from '@/lib/motion'
 import {
+  archiveOriginSearch,
   carryPhotoOrigin,
   describePhotoOrigin,
   fallbackPhotoOrigin,
@@ -108,7 +109,7 @@ function detailSizes(photo: Photo) {
     },
     {
       maxWidths: ['1240px', 'calc(100vw - 4rem)'],
-      maxHeights: portrait ? ['58vh', '40rem'] : ['72vh', '52rem'],
+      maxHeights: portrait ? ['66vh', '46rem'] : ['72vh', '52rem'],
     },
   ])
 }
@@ -160,7 +161,12 @@ function OriginLink({
       {content}
     </Link>
   ) : (
-    <Link to="/archive" search={origin.filters} className="photo-detail-back" onClick={handleClick}>
+    <Link
+      to="/archive"
+      search={archiveOriginSearch(origin)}
+      className="photo-detail-back"
+      onClick={handleClick}
+    >
       {content}
     </Link>
   )
@@ -261,7 +267,7 @@ function PhotoDetailRoute() {
     if (origin.kind === 'world') {
       void navigate({ to: '/worlds/$world', params: { world: origin.world } })
     } else {
-      void navigate({ to: '/archive', search: origin.filters })
+      void navigate({ to: '/archive', search: archiveOriginSearch(origin) })
     }
   }, [navigate, origin, router, storedOrigin])
 
@@ -322,9 +328,8 @@ function PhotoDetailRoute() {
         if (!neighbour) continue
         preloadPhoto(
           resolvePhotoSources({
-            publicId: neighbour.publicId,
             preset: 'detail',
-            hotspot: neighbour.image?.hotspot,
+            r2: neighbour.image?.r2,
           }),
           detailSizes(neighbour)
         )
@@ -417,6 +422,7 @@ function PhotoDetailRoute() {
                 replace
                 state={carryPhotoOrigin(storedOrigin)}
                 className="photo-stage-nav photo-stage-nav--previous"
+                data-magnetic
                 aria-label={`Previous photograph: ${previous.title}`}
                 aria-keyshortcuts="ArrowLeft"
               >
@@ -430,8 +436,8 @@ function PhotoDetailRoute() {
               style={
                 {
                   '--photo-ratio': ratio,
-                  y: reducedMotion ? undefined : mediaY,
-                  scale: reducedMotion ? undefined : mediaScale,
+                  y: reducedMotion || touchCapable ? 0 : mediaY,
+                  scale: reducedMotion || touchCapable ? 1 : mediaScale,
                 } as MotionStyle
               }
               drag={touchCapable && (previous || next) ? 'x' : false}
@@ -441,15 +447,15 @@ function PhotoDetailRoute() {
               onDragEnd={handleDragEnd}
             >
               <PhotoImage
-                publicId={photo.publicId}
                 alt={photo.alt}
                 preset="detail"
                 priority
                 sizes={detailSizes(photo)}
                 intrinsicWidth={photo.metadata.width || undefined}
                 intrinsicHeight={photo.metadata.height || undefined}
-                lqip={photo.image?.lqip}
+
                 palette={photo.metadata.palette}
+                r2={photo.image?.r2}
                 hotspot={photo.image?.hotspot}
                 className="photo-detail-image"
               />
@@ -474,6 +480,7 @@ function PhotoDetailRoute() {
                 replace
                 state={carryPhotoOrigin(storedOrigin)}
                 className="photo-stage-nav photo-stage-nav--next"
+                data-magnetic
                 aria-label={`Next photograph: ${next.title}`}
                 aria-keyshortcuts="ArrowRight"
               >
@@ -483,7 +490,7 @@ function PhotoDetailRoute() {
           </div>
 
           {touchCapable && (previous || next) ? (
-            <p className="mono-label mt-3 text-center">Swipe to browse · tap ⤢ for full screen</p>
+            <p className="mono-label mt-5 text-center">Swipe to browse</p>
           ) : null}
 
           <figcaption
@@ -658,14 +665,14 @@ function PhotoDetailRoute() {
                     state={carryPhotoOrigin(storedOrigin)}
                     className="photo-more-link"
                   >
-                    <span className="pocket-frame photo-more-frame">
+                    <span className="pocket-frame photo-more-frame" data-tilt>
                       <PhotoImage
-                        publicId={entry.publicId}
                         alt=""
                         preset="thumb"
                         sizes="(max-width: 640px) 38vw, 180px"
-                        lqip={entry.image?.lqip}
+
                         palette={entry.metadata.palette}
+                        r2={entry.image?.r2}
                         hotspot={entry.image?.hotspot}
                         className="h-full w-full object-cover"
                       />

@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import {
   buildCaptureDetails,
   buildCaptureSections,
+  buildCaptureSectionsWithoutExposure,
   capturePalette,
+  exposureReadout,
   exposureSummary,
   formatAspectRatio,
   formatCaptureDate,
@@ -142,5 +144,38 @@ describe('capture sections', () => {
     ).toBe('24 mm · ƒ/1.7 · 1/60s · ISO 200')
     expect(exposureSummary({ metadata: { ...fileOnly.metadata, iso: '100' } })).toBeNull()
     expect(exposureSummary(fileOnly)).toBeNull()
+  })
+
+  it('reads exposure like a camera top plate, skipping what is missing', () => {
+    const photo = {
+      metadata: {
+        ...fileOnly.metadata,
+        focalLength: '2.2mm',
+        aperture: 'f/2.2',
+        shutterSpeed: '1/6400',
+        iso: 'ISO 50',
+      },
+    }
+    expect(exposureReadout(photo)).toEqual([
+      { key: 'focalLength', label: 'Focal length', shortLabel: 'Focal', value: '2.2mm' },
+      { key: 'aperture', label: 'Aperture', shortLabel: 'Aperture', value: 'ƒ/2.2' },
+      { key: 'shutter', label: 'Shutter', shortLabel: 'Shutter', value: '1/6400 s' },
+      { key: 'iso', label: 'ISO', shortLabel: 'ISO', value: '50' },
+    ])
+    expect(exposureReadout(fileOnly)).toEqual([])
+    const bare = { metadata: { ...fileOnly.metadata, aperture: '1.7' } }
+    expect(exposureReadout(bare)[0]?.value).toBe('ƒ/1.7')
+  })
+
+  it('moves exposure rows out of the grouped sections and names the rest Device', () => {
+    const photo = {
+      ...fileOnly,
+      metadata: { ...fileOnly.metadata, camera: 'Phone', aperture: 'f/1.8' },
+    }
+    const sections = buildCaptureSectionsWithoutExposure(photo)
+    expect(sections[0]).toEqual({ title: 'Device', rows: [{ label: 'Camera', value: 'Phone' }] })
+    expect(
+      sections.flatMap((section) => section.rows).some((row) => row.label === 'Aperture')
+    ).toBe(false)
   })
 })

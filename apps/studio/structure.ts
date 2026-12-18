@@ -46,6 +46,26 @@ export const structure: StructureResolver = (S) =>
         .schemaType('photo')
         .child(S.documentTypeList('photo').title('Photos')),
       S.divider(),
+      S.listItem()
+        .id('needsReview')
+        .title('Photos needing review')
+        .child(
+          S.documentList()
+            .title('Photos needing review')
+            .schemaType('photo')
+            .filter(
+              '_type == "photo" && archived != true && (!defined(worldRef) || !defined(image.asset) || !defined(slug.current) || !defined(alt) || alt == "")',
+            ),
+        ),
+      S.listItem()
+        .id('archivedPhotos')
+        .title('Archived photos')
+        .child(
+          S.documentList()
+            .title('Archived photos')
+            .schemaType('photo')
+            .filter('_type == "photo" && archived == true'),
+        ),
       ...S.documentTypeListItems().filter(
         (item) =>
           !isSingletonType(item.getId() ?? '') && !['world', 'photo'].includes(item.getId() ?? ''),

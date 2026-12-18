@@ -12,13 +12,13 @@ model, and how routing/pagination work. For caching and webhooks, see
 Source: `src/server/providers/sanity.ts` · Contract: `src/server/contracts/index.ts`
 
 - Exposes: `getSiteSettings()`, `getHomePage()`, `getAboutPage()`,
-  `getContactPage()`, `searchPhotos(filters)`, `getPhotoBySlug(slug)`,
+  `getContactPage()`, `searchPhotos(filters)`, `getPhotoBySlug(slug)`, `getPhotosBySlugs(slugs)`,
   `listChangedPhotos(since)`, `listChangedDocuments(since)`,
   `verifyWebhook(request)`.
 - Returns only provider-normalized `Photo` records and typed page content —
   never raw Sanity payloads or UI-ready view models.
 - Owns: GROQ queries, schema typing, draft exclusion (via the `published`
-  perspective), EXIF/palette/GPS extraction and formatting, webhook signature
+  perspective), EXIF and palette extraction and formatting, webhook signature
   verification.
 - Forbidden from: building route URLs, or deciding public visibility beyond
   raw `status`/`archived` rules.
@@ -53,7 +53,7 @@ Source: `src/server/repository/portfolio.ts`
 
 | Field                                                                    | Notes                                                                                                                                                                                                                                               |
 | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `publicId`                                                               | Local fixture id (`local/<id>`) or a Sanity image CDN base URL — the identity `PhotoImage` renders from. Not a Cloudinary artifact despite the name (kept for historical/minimal-diff reasons).                                                     |
+| `publicId`                                                               | URL of the largest verified R2 variant.                                                                                                                                                                                                             |
 | `slug`                                                                   | Sanity's native `slug` field — human-readable, editor-controlled.                                                                                                                                                                                   |
 | `status`                                                                 | `'draft' \| 'published' \| 'archived'`. `draft` is enforced by Sanity's own draft/publish workflow (never returned by a `published`-perspective query). `archived` is an explicit boolean field for retiring a published photo without deleting it. |
 | `title`, `alt`, `caption`, `description`                                 | Editorial fields. `alt` is required by Sanity schema validation — a photo cannot be published without it.                                                                                                                                           |
@@ -61,9 +61,9 @@ Source: `src/server/repository/portfolio.ts`
 | `captureDate`, `sortOrder`                                               | Ordering and display.                                                                                                                                                                                                                               |
 | `metadataVersion`                                                        | Currently `v2` — see [decisions/0002-remove-cloudinary.md](../decisions/0002-remove-cloudinary.md) for why it was bumped from `v1`.                                                                                                                 |
 | `metadata.{width,height,format,bytes}`                                   | Sourced from the Sanity asset's own metadata.                                                                                                                                                                                                       |
-| `metadata.{camera,lens,focalLength,iso,shutterSpeed,aperture,gps}`       | Sourced from the photo document's own fields when an editor has set them, falling back to the asset's auto-extracted EXIF/GPS. Never invented — absent EXIF just stays absent.                                                                      |
+| `metadata.{camera,lens,focalLength,iso,shutterSpeed,aperture}`           | Sourced from the photo document's own fields when an editor has set them, falling back to the asset's auto-extracted EXIF. Never invented — absent EXIF just stays absent.                                                                          |
 | `metadata.palette`                                                       | Up to 5 hex colors extracted from Sanity's palette swatches (`dominant`, `vibrant`, `darkMuted`, `muted`, `lightVibrant`), used for ambient wash effects.                                                                                           |
-| `image?.lqip`                                                            | Base64 blur-placeholder data URI, used directly as the `<img>` background — no extra network request.                                                                                                                                               |
+| `image?.r2`                                                              | Verified R2 prefix and widths.                                                                                                                                                                                                                      |
 | `image?.hotspot`                                                         | Editor-set focal point (`{x, y}`, 0–1), used for hotspot-aware cropping in cropped presets.                                                                                                                                                         |
 
 ### Sanity documents
@@ -104,7 +104,7 @@ they're omitted from the diagram above — see the field tables in
   in Studio (see `apps/studio/structure.ts`) so editors can't create
   duplicates or delete the only copy.
 - `photo` — the canonical photo document: a native Sanity `image` field
-  (`hotspot: true`, `metadata: ['exif', 'location', 'palette', 'lqip',
+  (`hotspot: true`, `metadata: ['exif', 'palette', 'lqip',
 'blurhash']`), a native `slug` field, editorial fields, and an `archived`
   boolean.
 - `world` — reusable name, slug, editorial description, public status,

@@ -79,6 +79,10 @@ export type Photo = {
   iso?: string
   shutterSpeed?: string
   aperture?: string
+  r2?: {
+    prefix?: string
+    widths?: Array<number>
+  }
   sortOrder?: number
 }
 
@@ -206,6 +210,44 @@ export type SiteSettings = {
   seo?: Seo
 }
 
+export type SanityReleaseMetadata = {
+  _type: 'sanity.releaseMetadata'
+  title?: string
+  description?: string
+  releaseType?: 'asap' | 'scheduled' | 'undecided'
+  intendedPublishAt?: string
+  cardinality?: 'many' | 'one'
+}
+
+export type SystemRelease = {
+  _id: string
+  _type: 'system.release'
+  _createdAt: string
+  _updatedAt: string
+  _rev: string
+  name?: string
+  state?:
+    | 'active'
+    | 'archiving'
+    | 'unarchiving'
+    | 'archived'
+    | 'published'
+    | 'publishing'
+    | 'scheduled'
+    | 'scheduling'
+  error?: {
+    message?: string
+  }
+  publishAt?: string
+  publishedAt?: string
+  metadata?: SanityReleaseMetadata
+  finalDocumentStates?: Array<{
+    id?: string
+    _key: string
+  }>
+  userId?: string
+}
+
 export type SanityImagePaletteSwatch = {
   _type: 'sanity.imagePaletteSwatch'
   background?: string
@@ -319,6 +361,8 @@ export type AllSanitySchemaTypes =
   | AboutPage
   | HomePage
   | SiteSettings
+  | SanityReleaseMetadata
+  | SystemRelease
   | SanityImagePaletteSwatch
   | SanityImagePalette
   | SanityImageDimensions
@@ -435,8 +479,7 @@ export type WorldsQueryResult = Array<{
 }>
 
 // Query TypeMap
-import '@sanity/client'
-declare module '@sanity/client' {
+declare global {
   interface SanityQueries {
     '*[_type == "siteSettings"][0]{\n  brandMark,\n  title,\n  description,\n  location,\n  email,\n  socials[]{\n    label,\n    href\n  },\n  seo{\n    title,\n    description,\n    imagePublicId\n  }\n}': SiteSettingsQueryResult
     '*[_type == "homePage"][0]{\n  eyebrow,\n  headline,\n  intro,\n  cta{\n    label,\n    href\n  },\n  featuredPhotos[]->{\n    "slug": slug.current\n  },\n  seo{\n    title,\n    description,\n    imagePublicId\n  }\n}': HomePageQueryResult
@@ -444,4 +487,8 @@ declare module '@sanity/client' {
     '*[_type == "contactPage"][0]{\n  headline,\n  body,\n  email,\n  socials[]{\n    label,\n    href\n  },\n  seo{\n    title,\n    description,\n    imagePublicId\n  }\n}': ContactPageQueryResult
     '*[_type == "world"] | order(sortOrder asc, name asc){\n  "slug": slug.current,\n  name,\n  line,\n  description,\n  sortOrder,\n  status,\n  planet{\n    horizon,\n    photo->{\n      "slug": slug.current\n    }\n  },\n  heroPhoto->{\n    "slug": slug.current\n  },\n  mood{\n    wash,\n    deep,\n    accent\n  },\n  seo{\n    title,\n    description,\n    imagePublicId\n  }\n}': WorldsQueryResult
   }
+}
+// Lets @sanity/client releases that predate the global registry read it too
+declare module '@sanity/client' {
+  interface SanityQueries extends globalThis.SanityQueries {}
 }

@@ -26,6 +26,8 @@ interface ZoomablePhotoProps {
   onSwipe?: (direction: -1 | 1) => void
   className?: string
   priority?: boolean
+  /** Laid over the photo, above the zoom canvas (e.g. a shutter blink). */
+  overlay?: React.ReactNode
 }
 
 interface PointerPoint {
@@ -62,6 +64,7 @@ export function ZoomToggle({
       type="button"
       className={className}
       aria-pressed={zoomed}
+      aria-label={zoomed ? 'Fit to screen' : 'Zoom in'}
       aria-keyshortcuts="+ - 0"
       onClick={() => onZoomChange(zoomed ? IDENTITY_ZOOM : { scale: STEP_ZOOM, x: 0, y: 0 })}
     >
@@ -98,6 +101,7 @@ export function ZoomablePhoto({
   onSwipe,
   className,
   priority = false,
+  overlay,
 }: ZoomablePhotoProps) {
   const frameRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -114,6 +118,25 @@ export function ZoomablePhoto({
   const { width, height } = photo.metadata
   const ratio = width > 0 && height > 0 ? width / height : 1
   const zoomed = zoom.scale > 1.001
+
+  // A lens racking focus: stepping in or out by tap, click or key pulls the
+  // frame soft for a beat and back to sharp. Pinches skip it, touch or
+  // trackpad (the hand is already in control), and so does reduced motion.
+  const settledZoom = useRef(zoomed)
+  /** When a trackpad pinch (ctrl+wheel) last changed the zoom. */
+  const lastWheelZoom = useRef(0)
+  useEffect(() => {
+    if (settledZoom.current === zoomed) return
+    settledZoom.current = zoomed
+    const canvas = canvasRef.current
+    if (!canvas || gesturing || typeof canvas.animate !== 'function') return
+    if (performance.now() - lastWheelZoom.current < 400) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    canvas.animate([{ filter: 'blur(5px)' }, { filter: 'blur(0px)' }], {
+      duration: 460,
+      easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+    })
+  }, [zoomed, gesturing])
 
   useEffect(() => {
     const frame = frameRef.current
@@ -159,6 +182,7 @@ export function ZoomablePhoto({
       const current = zoomRef.current
       if (event.ctrlKey || event.metaKey) {
         event.preventDefault()
+        lastWheelZoom.current = performance.now()
         const rect = frame.getBoundingClientRect()
         const point = {
           x: event.clientX - rect.left - rect.width / 2,
@@ -352,19 +376,20 @@ export function ZoomablePhoto({
         style={{ transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})` }}
       >
         <PhotoImage
-          publicId={photo.publicId}
           alt={photo.alt}
           preset="detail"
           sizes={zoomedSizes}
           priority={priority}
           intrinsicWidth={width || undefined}
           intrinsicHeight={height || undefined}
-          lqip={photo.image?.lqip}
+
           palette={photo.metadata.palette}
+          r2={photo.image?.r2}
           hotspot={photo.image?.hotspot}
           className="zoomable-photo__image"
         />
       </div>
+      {overlay}
     </div>
   )
 }

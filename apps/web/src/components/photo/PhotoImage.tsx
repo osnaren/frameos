@@ -4,15 +4,14 @@ import {
   type ImagePreset,
   type SanityImageHotspot,
 } from '@/lib/image-policy'
-import { getLocalPhotoAsset } from '@/lib/local-photos'
 import { resolvePhotoSources } from '@/lib/photo-sources'
 import { cn } from '@/lib/utils'
 
+import type { PhotoImageHints } from '@/types/photo'
 import type { CSSProperties } from 'react'
 
 export interface PhotoImageProps {
-  /** Local fixture id (`local/<id>`) or a Sanity image CDN base URL. */
-  publicId: string
+  r2?: PhotoImageHints['r2']
   alt: string
   preset: ImagePreset
   className?: string
@@ -21,8 +20,6 @@ export interface PhotoImageProps {
   priority?: boolean
   intrinsicWidth?: number
   intrinsicHeight?: number
-  /** Base64 blur placeholder from Sanity's asset metadata (`Photo.image.lqip`). */
-  lqip?: string
   /** Measured palette (`Photo.metadata.palette`), dominant first — the colour field under the preview. */
   palette?: readonly string[]
   /** Editor-set focal point from Sanity's asset metadata (`Photo.image.hotspot`). */
@@ -58,11 +55,20 @@ function trackImageLoad(image: HTMLImageElement | null) {
     void image.decode().then(reveal, reveal)
   }
   const handleError = () => {
+    const fallback =
+      image.dataset.fallback === image.currentSrc ? image.dataset.alternate : image.dataset.fallback
+    if (fallback && !image.dataset.retried) {
+      image.dataset.retried = 'true'
+      image.removeAttribute('srcset')
+      image.src = fallback
+      return
+    }
     image.dataset.loaded = 'error'
   }
 
   image.addEventListener('load', handleLoad, { once: true })
-  image.addEventListener('error', handleError, { once: true })
+  image.addEventListener('error', handleError)
+  if (image.complete && !image.naturalWidth) handleError()
 
   return () => {
     cancelled = true
@@ -71,17 +77,9 @@ function trackImageLoad(image: HTMLImageElement | null) {
   }
 }
 
-/**
- * The single rendering path for every photograph. Local archive photos
- * (`local/<id>`) resolve to bundled responsive WebP variants; everything else
- * is a Sanity CDN base URL run through the Sanity image policy.
- *
- * Every photo reserves its space up front (width/height attributes plus an
- * aspect-ratio), paints a blurred preview of itself over its dominant colour
- * while the file loads, then develops into focus once decoded.
- */
+// Whole-frame WebPs are cropped by CSS around the Studio focal point.
 export function PhotoImage({
-  publicId,
+  r2,
   alt,
   preset,
   className,
@@ -89,46 +87,25 @@ export function PhotoImage({
   priority = false,
   intrinsicWidth,
   intrinsicHeight,
-  lqip,
   palette,
   hotspot,
   style,
 }: PhotoImageProps) {
   const presetDefinition = getImagePresetDefinition(preset)
-  const local = getLocalPhotoAsset(publicId)
-  // Module-level, so it is already a stable ref callback.
-  const ref = trackImageLoad
-
-  // Local variants are always the whole frame; a Sanity `crop` preset is
-  // delivered in the preset's own shape, whatever the original's.
-  const croppedByPreset = !local && presetDefinition.fit === 'crop'
-  const width = local
-    ? local.width
-    : croppedByPreset
-      ? presetDefinition.width
-      : intrinsicWidth || undefined
-  const height = local
-    ? local.height
-    : croppedByPreset
-      ? presetDefinition.height
-      : intrinsicHeight || undefined
-  const aspectRatio =
-    width && height ? `${width} / ${height}` : (presetDefinition.aspectRatio ?? undefined)
-  const placeholder = buildPlaceholderStyle({
-    preview: local?.placeholder ?? lqip,
-    palette: local?.palette ?? palette,
-    width,
-    height,
-  })
-
-  const sources = resolvePhotoSources({ publicId, preset, hotspot })
+  const cropped = presetDefinition.fit === 'crop'
+  const width = cropped ? presetDefinition.width : intrinsicWidth || undefined
+  const height = cropped ? presetDefinition.height : intrinsicHeight || undefined
+  const aspectRatio = width && height ? `${width} / ${height}` : presetDefinition.aspectRatio
+  const placeholder = buildPlaceholderStyle({ palette })
+  const objectPosition = hotspot && cropped ? `${hotspot.x * 100}% ${hotspot.y * 100}%` : undefined
+  const sources = resolvePhotoSources({ preset, r2 })
 
   if (!sources) {
     return (
       <div
         aria-hidden="true"
         className={cn('photo-image', className)}
-        style={{ aspectRatio, ...placeholder, ...style }}
+        style={{ aspectRatio, objectPosition, ...placeholder, ...style }}
       />
     )
   }
@@ -138,9 +115,11 @@ export function PhotoImage({
       // A new element per source, so a reused component never shows the
       // previous photo (or skips the develop) while the next one loads.
       key={sources.src}
-      ref={ref}
+      ref={trackImageLoad}
       alt={alt}
       className={cn('photo-image', className)}
+      data-fallback={sources.fallback}
+      data-alternate={sources.alternate}
       src={sources.src}
       srcSet={sources.srcSet}
       sizes={sizes ?? presetDefinition.sizes}
@@ -150,7 +129,7 @@ export function PhotoImage({
       decoding={priority ? 'auto' : 'async'}
       fetchPriority={priority ? 'high' : undefined}
       draggable={false}
-      style={{ aspectRatio, ...placeholder, ...style }}
+      style={{ aspectRatio, objectPosition, ...placeholder, ...style }}
     />
   )
 }

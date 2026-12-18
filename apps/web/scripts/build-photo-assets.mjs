@@ -2,19 +2,19 @@
  * Pocket Worlds photo asset pipeline.
  *
  * Reads source originals from photo-source/ (never served, never committed),
- * emits responsive WebP variants to public/photos/<id>/w<width>.webp and a
+ * emits responsive WebP variants to photo-source/generated/<id>/w<width>.webp and a
  * generated manifest at src/content/photo-manifest.json containing dimensions,
- * a tiny inline blur placeholder, a measured color palette, and any real
- * camera/lens/exposure/GPS/capture-date EXIF found in the source file.
+ * a measured color palette, and any real
+ * camera/lens/exposure/capture-date EXIF found in the source file.
  *
- * Photos marked `hidden: true` get NO public variants, NO placeholder, and NO
+ * Photos marked `hidden: true` get NO public variants, and NO
  * capture data — only dimensions land in the manifest, so unpublished
  * portraits cannot be fetched from any deploy. Flip `hidden` and re-run to
  * publish later.
  *
  * Usage: node scripts/build-photo-assets.mjs
  */
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import process from 'node:process'
 import exifr from 'exifr'
@@ -22,11 +22,10 @@ import sharp from 'sharp'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const SOURCE_DIR = path.join(ROOT, 'photo-source')
-const OUTPUT_DIR = path.join(ROOT, 'public', 'photos')
+const OUTPUT_DIR = path.join(ROOT, 'photo-source', 'generated')
 const MANIFEST_PATH = path.join(ROOT, 'src', 'content', 'photo-manifest.json')
 
 const VARIANT_WIDTHS = [320, 480, 768, 1024, 1440]
-const PLACEHOLDER_WIDTH = 24
 
 /** Source file → curated photo id. `hidden` photos produce no public assets. */
 const SOURCES = [
@@ -103,18 +102,12 @@ function formatAperture(fNumber) {
   return `f/${Math.round(fNumber * 10) / 10}`
 }
 
-function formatGps(latitude, longitude) {
-  return typeof latitude === 'number' && typeof longitude === 'number'
-    ? `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`
-    : undefined
-}
-
 function formatCaptureDate(value) {
   return value instanceof Date && !Number.isNaN(value.getTime()) ? value.toISOString() : undefined
 }
 
 /**
- * Best-effort real EXIF read (camera, lens, exposure, GPS, capture date).
+ * Best-effort real EXIF read (camera, lens, exposure, capture date).
  * Returns only the fields actually present in the file — never invented,
  * matching the editorial rule in src/content/worlds.ts. Screenshots/exports
  * with no EXIF (e.g. plain PNGs) simply yield an empty object.
@@ -139,7 +132,6 @@ async function extractCaptureInfo(buffer) {
   const iso = formatIso(tags.ISO)
   const shutterSpeed = formatShutterSpeed(tags.ExposureTime)
   const aperture = formatAperture(tags.FNumber)
-  const gps = formatGps(tags.latitude, tags.longitude)
   const captureDate = formatCaptureDate(tags.DateTimeOriginal ?? tags.CreateDate)
 
   if (camera) info.camera = camera
@@ -148,7 +140,6 @@ async function extractCaptureInfo(buffer) {
   if (iso) info.iso = iso
   if (shutterSpeed) info.shutterSpeed = shutterSpeed
   if (aperture) info.aperture = aperture
-  if (gps) info.gps = gps
   if (captureDate) info.captureDate = captureDate
 
   return info
@@ -200,7 +191,6 @@ async function processPhoto(source) {
     height: meta.height,
     hidden: Boolean(source.hidden),
     widths: [],
-    placeholder: '',
     palette: [],
   }
 
@@ -210,14 +200,6 @@ async function processPhoto(source) {
 
   Object.assign(entry, await extractCaptureInfo(sourceBuffer))
   entry.palette = await extractPalette(original)
-
-  const placeholder = await original
-    .clone()
-    .resize(PLACEHOLDER_WIDTH, null, { fit: 'inside' })
-    .blur(1.2)
-    .webp({ quality: 32 })
-    .toBuffer()
-  entry.placeholder = `data:image/webp;base64,${placeholder.toString('base64')}`
 
   const photoDir = path.join(OUTPUT_DIR, source.id)
   await mkdir(photoDir, { recursive: true })
@@ -241,7 +223,6 @@ async function processPhoto(source) {
 }
 
 async function main() {
-  await rm(OUTPUT_DIR, { recursive: true, force: true })
   await mkdir(OUTPUT_DIR, { recursive: true })
   await mkdir(path.dirname(MANIFEST_PATH), { recursive: true })
 

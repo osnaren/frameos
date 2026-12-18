@@ -63,24 +63,48 @@ export function HomeOrrery({
     let last = performance.now()
     let clock = 0
     let held = false
+    /** 0 … 1: eases to a stop on hover and back up after, instead of snapping. */
+    let speed = 1
+    let width = system.clientWidth
+    let height = system.clientHeight
+    /** Where each planet sits in the server-rendered frame; motion is a transform from there. */
+    const origins = Array.from({ length: count }, (_, index) => orbitPlacement(index, count, 0))
+    const depths = origins.map((origin) => origin.depth)
 
+    const sizeObserver = new ResizeObserver(() => {
+      width = system.clientWidth
+      height = system.clientHeight
+    })
+    sizeObserver.observe(system)
+
+    /*
+     * Planets move with a composited translate rather than left/top, so the
+     * browser never re-lays out the page per frame and the motion stays on
+     * sub-pixel positions instead of snapping to whole pixels.
+     */
     const tick = (now: number) => {
       const delta = Math.min(0.1, (now - last) / 1000)
       last = now
-      if (!held) {
-        clock += delta
-      }
+      speed += ((held ? 0 : 1) - speed) * Math.min(1, delta * 3.5)
+      clock += delta * speed
       planetRefs.current.forEach((element, index) => {
         if (!element) {
           return
         }
+        const origin = origins[index]
         const placement = orbitPlacement(index, count, clock)
-        element.style.left = `${placement.x}%`
-        element.style.top = `${placement.y}%`
-        element.style.zIndex = String(
-          Math.round(placement.depth * 10) + (placement.depth > 0.5 ? 10 : 0)
-        )
-        element.style.setProperty('--depth', placement.depth.toFixed(3))
+        const dx = ((placement.x - origin.x) / 100) * width
+        const dy = ((placement.y - origin.y) / 100) * height
+        // `translate` applies outside the planet's depth `scale`, so the
+        // offset stays true to the orbit however large the planet is drawn.
+        element.style.translate = `calc(-50% + ${dx.toFixed(2)}px) calc(-50% + ${dy.toFixed(2)}px)`
+        if (Math.abs(placement.depth - depths[index]) > 0.004) {
+          depths[index] = placement.depth
+          element.style.zIndex = String(
+            Math.round(placement.depth * 10) + (placement.depth > 0.5 ? 10 : 0)
+          )
+          element.style.setProperty('--depth', placement.depth.toFixed(3))
+        }
       })
       frame = visible && document.visibilityState === 'visible' ? requestAnimationFrame(tick) : 0
     }
@@ -114,6 +138,7 @@ export function HomeOrrery({
     return () => {
       cancelAnimationFrame(frame)
       observer.disconnect()
+      sizeObserver.disconnect()
       system.removeEventListener('pointerenter', hold)
       system.removeEventListener('pointerleave', release)
       system.removeEventListener('focusin', hold)

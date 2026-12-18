@@ -1,9 +1,9 @@
+import {project} from './project'
 import {defineCliConfig} from 'sanity/cli'
 
 export default defineCliConfig({
   api: {
-    projectId: '1tyt8kvt',
-    dataset: 'production',
+    ...project,
   },
   studioHost: 'frameos',
   deployment: {

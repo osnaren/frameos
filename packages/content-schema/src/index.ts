@@ -117,6 +117,7 @@ export interface PhotoMetadata {
 
 /** Rendering hints available only for live Sanity-hosted images (not the local fixture archive). */
 export interface PhotoImageHints {
+  r2?: { prefix: string; widths: number[] }
   /** Base64 blur data URI, used directly as the placeholder — no extra network request. */
   lqip?: string
   /** Editor-set focal point (0..1), used for hotspot-aware cropped presets. */

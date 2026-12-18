@@ -1,5 +1,5 @@
 import { buildCanonicalArchiveSearch, buildCanonicalGallerySearch } from '@/lib/gallery-search'
-import { LOCAL_PHOTO_PREFIX, getPhotoShareImage } from '@/lib/seo'
+import { getPhotoShareImage } from '@/lib/seo'
 import { buildCanonicalUrl } from '@/lib/url'
 import { buildWorldOverviews, type WorldOverview } from '@/lib/world-overview'
 import { readSnapshot, rememberSnapshot } from '@/server/cache/snapshots'
@@ -57,7 +57,7 @@ function resolveFeaturedItems(photos: Photo[]) {
     title: photo.title,
     location: photo.locationLabel,
     imagePublicId: photo.publicId,
-    imageLqip: photo.image?.lqip,
+    r2: photo.image?.r2,
     imageHotspot: photo.image?.hotspot,
     alt: photo.alt,
   }))
@@ -82,7 +82,7 @@ export function createPortfolioRepository(): PortfolioRepository {
   }
 
   async function resolvePhotosByRefs(refs: Array<{ slug: string }>) {
-    const resolved = await Promise.all(refs.map((ref) => sanityProvider.getPhotoBySlug(ref.slug)))
+    const resolved = await sanityProvider.getPhotosBySlugs(refs.map((ref) => ref.slug))
 
     return resolved
       .map((photo) => ensurePublishedPhoto(photo))
@@ -95,7 +95,7 @@ export function createPortfolioRepository(): PortfolioRepository {
 
   /**
    * A page's social card image. `seo.imagePublicId` holds a photo slug in
-   * Sanity (the fixture archive uses its `local/<slug>` public id); when it is
+   * Sanity and fixtures. When it is
    * unset or unpublished, fall back to the page's own curated photos. An
    * undefined result makes the route use the site default card.
    */
@@ -104,8 +104,7 @@ export function createPortfolioRepository(): PortfolioRepository {
     fallbackPhotos: Photo[],
     baseUrl: string
   ): Promise<ShareImage | undefined> {
-    const ref = imageRef?.trim()
-    const slug = ref?.startsWith(LOCAL_PHOTO_PREFIX) ? ref.slice(LOCAL_PHOTO_PREFIX.length) : ref
+    const slug = imageRef?.trim()
 
     if (slug) {
       try {

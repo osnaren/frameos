@@ -8,7 +8,7 @@
  * entry rather than stacking one per frame). A shared link or a fresh tab has
  * no origin; the photo's own world (or the Index) is the fallback.
  */
-import { ARCHIVE_FILTER_KEYS, type ArchiveFilters } from '@/lib/gallery-search'
+import { ARCHIVE_FILTER_KEYS, type ArchiveFilters, type ArchiveSort } from '@/lib/gallery-search'
 
 import type { HistoryState } from '@tanstack/react-router'
 
@@ -16,6 +16,8 @@ export type PhotoOrigin =
   | {
       kind: 'archive'
       filters: ArchiveFilters
+      /** The sheet's order when it isn't curated, so the way back keeps it. */
+      sort?: Exclude<ArchiveSort, 'curated'>
       /** True when the history entry just before this photo IS the origin page. */
       viaHistory: boolean
     }
@@ -63,7 +65,13 @@ export function readPhotoOrigin(state: unknown): PhotoOrigin | null {
   const viaHistory = origin.viaHistory === true
 
   if (origin.kind === 'archive') {
-    return { kind: 'archive', filters: readFilters(origin.filters), viaHistory }
+    const sort = origin.sort === 'newest' || origin.sort === 'oldest' ? origin.sort : undefined
+    return {
+      kind: 'archive',
+      filters: readFilters(origin.filters),
+      ...(sort && { sort }),
+      viaHistory,
+    }
   }
 
   if (origin.kind === 'world' && typeof origin.world === 'string' && origin.world.length > 0) {
@@ -113,8 +121,14 @@ export function describePhotoOrigin(
   const parts = [
     origin.filters.world ? worldName(origin.filters.world) : undefined,
     origin.filters.series,
+    origin.filters.q && `“${origin.filters.q}”`,
     origin.filters.tag ? `#${origin.filters.tag}` : undefined,
   ].filter((part): part is string => Boolean(part))
 
   return parts.length > 0 ? `Index · ${parts.join(' · ')}` : 'Index'
+}
+
+/** Index search params that return to an archive origin: its filters and its order. */
+export function archiveOriginSearch(origin: Extract<PhotoOrigin, { kind: 'archive' }>) {
+  return origin.sort ? { ...origin.filters, sort: origin.sort } : origin.filters
 }

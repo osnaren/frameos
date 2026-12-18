@@ -3,6 +3,7 @@ import type {
   ContactPageContent,
   HomePageContent,
   PhotoRef,
+  PhotoImageHints,
   SiteSettings,
 } from '@frameos/content-schema'
 
@@ -41,6 +42,7 @@ export interface HomeView {
     location?: string
     imagePublicId: string
     imageLqip?: string
+    r2?: PhotoImageHints['r2']
     imageHotspot?: { x: number; y: number }
     alt: string
   }[]
@@ -58,6 +60,7 @@ export interface AboutView {
     title: string
     imagePublicId: string
     imageLqip?: string
+    r2?: PhotoImageHints['r2']
     imageHotspot?: { x: number; y: number }
     alt: string
   }[]

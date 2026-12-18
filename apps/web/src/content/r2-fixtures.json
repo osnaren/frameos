@@ -1,0 +1,74 @@
+{
+  "the-sea": {
+    "prefix": "frameos/photos/v1/wander/the-sea/e48b9087f5ce3d9a97c6071685f078e3a164a1a5",
+    "widths": [320, 480, 768, 1024, 1600, 2048]
+  },
+  "the-waterfall": {
+    "prefix": "frameos/photos/v1/wander/the-waterfall/1aaeda6e4b66165518f3b39500252535da4002d5",
+    "widths": [320, 480, 768, 1024, 1103]
+  },
+  "the-chariot": {
+    "prefix": "frameos/photos/v1/sacred-geometry/the-chariot/dc55d78786230031dde96810e66c8fc3db1df4af",
+    "widths": [320, 480, 768, 1024, 1103]
+  },
+  "leaf-after-rain": {
+    "prefix": "frameos/photos/v1/small-wonders/leaf-after-rain/3a5dd53068c681cb8be50a826a77d86973675a2e",
+    "widths": [320, 480, 768, 1024, 1469]
+  },
+  "rain-on-the-street": {
+    "prefix": "frameos/photos/v1/small-wonders/rain-on-the-street/fa5d956a7649fdd712929868051594926011ee90",
+    "widths": [320, 480, 768, 1024, 1103]
+  },
+  "cosmos": {
+    "prefix": "frameos/photos/v1/small-wonders/cosmos/bbb770d116e4d094dea1cef81e3236dca7c415f7",
+    "widths": [320, 480, 768, 1024, 1103]
+  },
+  "tomatoes-on-the-vine": {
+    "prefix": "frameos/photos/v1/small-wonders/tomatoes-on-the-vine/86942c95d97569d0f7a4a588b1da702d6dce072e",
+    "widths": [320, 480, 768, 1024, 1103]
+  },
+  "parakeet": {
+    "prefix": "frameos/photos/v1/living-things/parakeet/8caa09be40e8e219ded8a092009a0aab518d5d62",
+    "widths": [320, 480, 768, 1024, 1600, 1956]
+  },
+  "banana-leaf-meal": {
+    "prefix": "frameos/photos/v1/at-the-table/banana-leaf-meal/128e79c338de0e8b08f47df1d3829f879df030fa",
+    "widths": [320, 480, 768, 1024, 1600, 2048]
+  },
+  "paneer-skewers": {
+    "prefix": "frameos/photos/v1/at-the-table/paneer-skewers/078848c8e179dd115a79ac651296a247c2618c7c",
+    "widths": [320, 480, 768, 1024, 1103]
+  },
+  "passing-overhead": {
+    "prefix": "frameos/photos/v1/wander/passing-overhead/4c5c14271f212f993f00e7b54ad62a92e81395bd",
+    "widths": [320, 480, 768, 1024, 1103]
+  },
+  "white-tower": {
+    "prefix": "frameos/photos/v1/sacred-geometry/white-tower/6c02dc3f9751090cd97564ca7368ce4f4b9676f3",
+    "widths": [320, 480, 768, 1024, 1087]
+  },
+  "the-cat": {
+    "prefix": "frameos/photos/v1/living-things/the-cat/081e9d04cb5df6c1cf78e047002ebfcbf848f7ca",
+    "widths": [320, 480, 768, 1024, 1103]
+  },
+  "grazing": {
+    "prefix": "frameos/photos/v1/living-things/grazing/634534c439bf01c47ae55d2651d4efca285e3423",
+    "widths": [320, 480, 768, 1024, 1103]
+  },
+  "toasted": {
+    "prefix": "frameos/photos/v1/at-the-table/toasted/8a9c6c3906607436624f2e54464200906f64507b",
+    "widths": [320, 480, 768, 1024, 1103]
+  },
+  "small-plate": {
+    "prefix": "frameos/photos/v1/at-the-table/small-plate/22861dbfbd766564c3838c16752837cb3a2037f8",
+    "widths": [320, 480, 768, 1024, 1103]
+  },
+  "tower-and-sky": {
+    "prefix": "frameos/photos/v1/sacred-geometry/tower-and-sky/999d33f391974557006baa8d2b8448d21b3bb842",
+    "widths": [320, 480, 768, 1024, 1469]
+  },
+  "yellow-flowers": {
+    "prefix": "frameos/photos/v1/small-wonders/yellow-flowers/37cb94a2420e8e328f94eaf79fb38a1be963b25b",
+    "widths": [320, 480, 768, 1024, 1103]
+  }
+}

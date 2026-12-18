@@ -1,9 +1,8 @@
 # Architecture Overview
 
 FrameOS is a photography portfolio built on **TanStack Start** (React 19 SSR
-framework) with **Sanity** as the single content and photo provider, deployed
-on **Vercel**. There is no separate photo/image CDN — Sanity's own asset
-pipeline handles storage, transforms, and delivery.
+framework) with **Sanity** for editorial content, deployed
+on **Vercel**. Cloudflare R2 serves all portfolio images.
 
 This is a monorepo (`apps/web` + `apps/studio`, see the root
 [README](../../README.md#project-structure)) — every `src/`-relative path in
@@ -19,7 +18,7 @@ graph TD
     Repo["portfolioRepository"]
     Provider["sanityProvider"]
     SanityAPI[("Sanity Content Lake<br/>GROQ queries")]
-    SanityCDN[("Sanity Asset CDN<br/>cdn.sanity.io")]
+    PhotoCDN[("Cloudflare R2<br/>cdn.osnaren.com")]
     Studio["Sanity Studio"]
     Redis[("Upstash Redis<br/>webhook idempotency")]
     Webhook["/api/webhooks/sanity"]
@@ -29,7 +28,7 @@ graph TD
     Edge -- "cache miss" --> App
     App --> Repo --> Provider
     Provider -- "GROQ query" --> SanityAPI
-    Browser -- "2 . &lt;img&gt; loads directly, bypasses our server" --> SanityCDN
+    Browser -- "2 . &lt;img&gt; loads directly, bypasses our server" --> PhotoCDN
     Studio -- "edit pages / photos" --> SanityAPI
     SanityAPI -- "on publish" --> Webhook
     Webhook --> Redis
@@ -39,7 +38,7 @@ graph TD
 ```
 
 The detail that matters most: once a page is rendered, **photos load straight
-from Sanity's CDN in the browser** — they never round-trip through our
+from Cloudflare R2 in the browser** — they never round-trip through our
 server. Our server only ever handles the small JSON/HTML payloads (page data,
 photo metadata). This is why Sanity's bandwidth allowance is the number that
 matters for cost, not our own Vercel function usage.
@@ -50,7 +49,7 @@ matters for cost, not our own Vercel function usage.
 | ----------------- | -------------------------------------------------------------------------------------------- |
 | App framework     | TanStack Start (React 19, Vite, TypeScript strict)                                           |
 | Styling           | Tailwind CSS v4                                                                              |
-| Content + photos  | Sanity (Content Lake + native image asset pipeline)                                          |
+| Content + photos  | Sanity Content Lake and Cloudflare R2                                                        |
 | Caching           | Vercel CDN cache tags, TanStack Router loader cache                                          |
 | Idempotency store | Upstash Redis (optional, degrades to in-memory)                                              |
 | Hosting           | Vercel (Hobby/free tier by default)                                                          |
@@ -89,5 +88,5 @@ live in [data-layer.md](./data-layer.md).
 
 - [data-layer.md](./data-layer.md) — provider/repository contracts, data models, routing
 - [caching-and-webhooks.md](./caching-and-webhooks.md) — cache tags, the webhook flow, reconciliation
-- [image-delivery.md](./image-delivery.md) — image presets and Sanity CDN transform URLs
+- [image-delivery.md](./image-delivery.md) — image presets and R2 variants
 - [../guides/](../guides/) — task-oriented how-tos (setup, content, deployment)

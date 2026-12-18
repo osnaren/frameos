@@ -231,13 +231,13 @@ export function WorldChapter({
       <div className="chapter__stage">
         <div className="chapter__photo">
           <PhotoImage
-            publicId={stage.publicId}
             alt={stage.alt}
             preset="detail"
             sizes="100vw"
             intrinsicWidth={stage.metadata.width}
             intrinsicHeight={stage.metadata.height}
-            lqip={stage.image?.lqip}
+
+            r2={stage.image?.r2}
             hotspot={stage.image?.hotspot}
             className="chapter__photo-image"
           />
@@ -277,7 +277,7 @@ export function WorldChapter({
           <p className="mono-label chapter__index">
             <span>World {number}</span>
             <span aria-hidden="true" className="chapter__index-rule" />
-            <span>{String(total).padStart(2, '0')} worlds</span>
+            <span>of {String(total).padStart(2, '0')}</span>
           </p>
           <h2 id={`chapter-${world.slug}-title`} className="display-font chapter__name">
             {world.name}
@@ -320,11 +320,11 @@ export function WorldChapter({
                     aria-label={photo.title}
                   >
                     <PhotoImage
-                      publicId={photo.publicId}
                       alt=""
                       preset="thumb"
                       sizes="72px"
-                      lqip={photo.image?.lqip}
+
+                      r2={photo.image?.r2}
                       hotspot={photo.image?.hotspot}
                       className="chapter__thumb-image"
                     />

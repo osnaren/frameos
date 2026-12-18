@@ -28,7 +28,14 @@ export const worldType = defineType({
       type: 'slug',
       group: 'editorial',
       options: {source: 'name', maxLength: 72},
-      validation: (rule) => rule.required(),
+      validation: (rule) =>
+        rule
+          .required()
+          .custom((value) =>
+            !value?.current || /^[a-z0-9][a-z0-9-]{0,71}$/.test(value.current)
+              ? true
+              : 'Use up to 72 lowercase letters, digits and hyphens. Start with a letter or digit.',
+          ),
     }),
     defineField({
       name: 'line',
@@ -53,6 +60,7 @@ export const worldType = defineType({
       description: 'The representative frame for navigation and sharing surfaces.',
       type: 'reference',
       to: [{type: 'photo'}],
+      options: {filter: 'archived != true && worldRef->status == "active"'},
       group: 'editorial',
     }),
     defineField({
@@ -98,6 +106,7 @@ export const worldType = defineType({
             'Which frame to curl into the planet. Leave empty to use the lead photograph.',
           type: 'reference',
           to: [{type: 'photo'}],
+          options: {filter: 'archived != true && worldRef->status == "active"'},
         }),
         defineField({
           name: 'horizon',

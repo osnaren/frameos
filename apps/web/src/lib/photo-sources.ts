@@ -1,47 +1,26 @@
-/**
- * The `src`/`srcset` a photograph is delivered from — shared by PhotoImage
- * and by neighbour preloading, so a preload warms exactly the file the next
- * view will request.
- */
-import {
-  buildSanityImageUrl,
-  buildSanitySrcSet,
-  type ImagePreset,
-  type SanityImageHotspot,
-} from '@/lib/image-policy'
-import { getLocalPhotoAsset } from '@/lib/local-photos'
+import { getImagePresetDefinition, type ImagePreset } from '@/lib/image-policy'
+import { variantUrl, type Delivery } from '@/lib/r2'
 
 export interface PhotoSources {
+  fallback?: string
+  alternate?: string
   src: string
   srcSet: string
 }
 
+// Never use publicId as a URL. Only a validated R2 receipt may supply photo bytes.
 export function resolvePhotoSources(options: {
-  publicId: string
+  r2?: Delivery
   preset: ImagePreset
-  hotspot?: SanityImageHotspot
 }): PhotoSources | null {
-  const local = getLocalPhotoAsset(options.publicId)
-
-  if (local) {
-    return { src: local.src, srcSet: local.srcSet }
-  }
-
-  if (!options.publicId) {
-    return null
-  }
-
+  const { r2, preset } = options
+  if (!r2?.widths.length) return null
+  const src = variantUrl(r2, getImagePresetDefinition(preset).width)
   return {
-    src: buildSanityImageUrl({
-      baseUrl: options.publicId,
-      preset: options.preset,
-      hotspot: options.hotspot,
-    }),
-    srcSet: buildSanitySrcSet({
-      baseUrl: options.publicId,
-      preset: options.preset,
-      hotspot: options.hotspot,
-    }),
+    src,
+    srcSet: r2.widths.map((w) => `${variantUrl(r2, w)} ${w}w`).join(', '),
+    fallback: r2.widths.length > 1 ? variantUrl(r2, 768) : undefined,
+    alternate: variantUrl(r2, 768) === variantUrl(r2, 0) ? variantUrl(r2) : variantUrl(r2, 0),
   }
 }
 
