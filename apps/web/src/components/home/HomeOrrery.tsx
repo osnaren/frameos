@@ -78,7 +78,7 @@ export function HomeOrrery({
     sizeObserver.observe(system)
 
     /*
-     * Planets move with a composited transform rather than left/top, so the
+     * Planets move with a composited translate rather than left/top, so the
      * browser never re-lays out the page per frame and the motion stays on
      * sub-pixel positions instead of snapping to whole pixels.
      */
@@ -95,7 +95,9 @@ export function HomeOrrery({
         const placement = orbitPlacement(index, count, clock)
         const dx = ((placement.x - origin.x) / 100) * width
         const dy = ((placement.y - origin.y) / 100) * height
-        element.style.transform = `translate3d(${dx.toFixed(2)}px, ${dy.toFixed(2)}px, 0)`
+        // `translate` applies outside the planet's depth `scale`, so the
+        // offset stays true to the orbit however large the planet is drawn.
+        element.style.translate = `calc(-50% + ${dx.toFixed(2)}px) calc(-50% + ${dy.toFixed(2)}px)`
         if (Math.abs(placement.depth - depths[index]) > 0.004) {
           depths[index] = placement.depth
           element.style.zIndex = String(

@@ -25,6 +25,7 @@ import { resolveSwipe } from '@/lib/gestures'
 import { containedImageSizes } from '@/lib/image-policy'
 import { useHydratedReducedMotion } from '@/lib/motion'
 import {
+  archiveOriginSearch,
   carryPhotoOrigin,
   describePhotoOrigin,
   fallbackPhotoOrigin,
@@ -160,7 +161,12 @@ function OriginLink({
       {content}
     </Link>
   ) : (
-    <Link to="/archive" search={origin.filters} className="photo-detail-back" onClick={handleClick}>
+    <Link
+      to="/archive"
+      search={archiveOriginSearch(origin)}
+      className="photo-detail-back"
+      onClick={handleClick}
+    >
       {content}
     </Link>
   )
@@ -261,7 +267,7 @@ function PhotoDetailRoute() {
     if (origin.kind === 'world') {
       void navigate({ to: '/worlds/$world', params: { world: origin.world } })
     } else {
-      void navigate({ to: '/archive', search: origin.filters })
+      void navigate({ to: '/archive', search: archiveOriginSearch(origin) })
     }
   }, [navigate, origin, router, storedOrigin])
 

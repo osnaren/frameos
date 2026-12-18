@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 
 import gsap from 'gsap'
 
@@ -27,12 +27,31 @@ type Effect = {
  * and hands it back to CSS on leave. Inert on touch/coarse pointers and under
  * reduced motion, so markup can opt in unconditionally.
  */
-export function PointerEffects() {
+/** True while a fine pointer is in use and motion is welcome; follows live changes. */
+function usePointerEffectsEnabled() {
+  const [enabled, setEnabled] = useState(false)
+
   useEffect(() => {
-    if (
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-      !window.matchMedia('(pointer: fine)').matches
-    ) {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const fine = window.matchMedia('(pointer: fine)')
+    const update = () => setEnabled(!reduced.matches && fine.matches)
+    update()
+    reduced.addEventListener('change', update)
+    fine.addEventListener('change', update)
+    return () => {
+      reduced.removeEventListener('change', update)
+      fine.removeEventListener('change', update)
+    }
+  }, [])
+
+  return enabled
+}
+
+export function PointerEffects() {
+  const enabled = usePointerEffectsEnabled()
+
+  useEffect(() => {
+    if (!enabled) {
       return
     }
 
@@ -145,9 +164,15 @@ export function PointerEffects() {
       document.removeEventListener('pointermove', handleMove)
       document.removeEventListener('pointerout', handleOut)
       window.clearInterval(sweeper)
-      for (const el of effects.keys()) release(el)
+      // Turned off (or unmounted) mid-hover: settle at once rather than spring back.
+      for (const el of effects.keys()) {
+        gsap.killTweensOf(el)
+        gsap.set(el, { clearProps: 'transform' })
+        el.style.transitionProperty = ''
+      }
+      effects.clear()
     }
-  }, [])
+  }, [enabled])
 
   return null
 }

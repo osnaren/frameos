@@ -312,6 +312,7 @@ function ArchiveRoute() {
   const detailOrigin: PhotoOrigin = {
     kind: 'archive',
     filters,
+    ...(search.sort && { sort: search.sort }),
     viaHistory: openedViaPush,
   }
 
