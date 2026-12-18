@@ -120,14 +120,17 @@ export function ZoomablePhoto({
   const zoomed = zoom.scale > 1.001
 
   // A lens racking focus: stepping in or out by tap, click or key pulls the
-  // frame soft for a beat and back to sharp. Pinches skip it (the hand is
-  // already in control), and so does reduced motion.
+  // frame soft for a beat and back to sharp. Pinches skip it, touch or
+  // trackpad (the hand is already in control), and so does reduced motion.
   const settledZoom = useRef(zoomed)
+  /** When a trackpad pinch (ctrl+wheel) last changed the zoom. */
+  const lastWheelZoom = useRef(0)
   useEffect(() => {
     if (settledZoom.current === zoomed) return
     settledZoom.current = zoomed
     const canvas = canvasRef.current
     if (!canvas || gesturing || typeof canvas.animate !== 'function') return
+    if (performance.now() - lastWheelZoom.current < 400) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     canvas.animate([{ filter: 'blur(5px)' }, { filter: 'blur(0px)' }], {
       duration: 460,
@@ -179,6 +182,7 @@ export function ZoomablePhoto({
       const current = zoomRef.current
       if (event.ctrlKey || event.metaKey) {
         event.preventDefault()
+        lastWheelZoom.current = performance.now()
         const rect = frame.getBoundingClientRect()
         const point = {
           x: event.clientX - rect.left - rect.width / 2,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  archiveOriginSearch,
   carryPhotoOrigin,
   describePhotoOrigin,
   fallbackPhotoOrigin,
@@ -18,6 +19,23 @@ describe('photo origin', () => {
 
     const world = { kind: 'world', world: 'wander', viaHistory: false } as const
     expect(readPhotoOrigin(photoOriginState(world))).toEqual(world)
+  })
+
+  it('keeps the Index order on the way back', () => {
+    const origin = {
+      kind: 'archive',
+      filters: { world: 'wander' },
+      sort: 'oldest',
+      viaHistory: false,
+    } as const
+    const read = readPhotoOrigin(photoOriginState(origin))
+    expect(read).toEqual(origin)
+    expect(read?.kind === 'archive' && archiveOriginSearch(read)).toEqual({
+      world: 'wander',
+      sort: 'oldest',
+    })
+    const bogus = readPhotoOrigin({ photoOrigin: { kind: 'archive', filters: {}, sort: 'random' } })
+    expect(bogus).toEqual({ kind: 'archive', filters: {}, viaHistory: false })
   })
 
   it('treats missing or malformed state as unknown', () => {
