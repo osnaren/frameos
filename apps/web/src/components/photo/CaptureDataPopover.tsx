@@ -4,12 +4,14 @@ import { Check } from 'lucide-react'
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
-  buildCaptureSections,
+  buildCaptureSectionsWithoutExposure,
   capturePalette,
-  exposureSummary,
   hasCameraExif,
 } from '@/lib/capture-details'
 import { legacyCopyToClipboard } from '@/lib/share'
+
+import { captureIcon } from './capture-icons'
+import { ExposureReadout } from './ExposureReadout'
 
 import type { Photo } from '@/types/photo'
 
@@ -61,8 +63,7 @@ export function CaptureDataPopover({
   const compact = useMediaQuery(COMPACT_QUERY)
   const coarse = useMediaQuery(COARSE_QUERY)
   const [copied, setCopied] = useState<string | null>(null)
-  const sections = buildCaptureSections(photo)
-  const exposure = exposureSummary(photo)
+  const sections = buildCaptureSectionsWithoutExposure(photo)
   const palette = capturePalette(photo)
   const cameraExif = hasCameraExif(photo)
 
@@ -125,12 +126,9 @@ export function CaptureDataPopover({
               ? 'Camera settings recorded for this frame.'
               : 'Measured from the archived file.'}
           </p>
-          {exposure ? (
-            <p className="photo-metadata-exposure" aria-label={`Exposure: ${exposure}`}>
-              {exposure}
-            </p>
-          ) : null}
         </div>
+
+        <ExposureReadout photo={photo} className="photo-metadata-plate" />
 
         {sections.map((section) => (
           <section
@@ -139,13 +137,19 @@ export function CaptureDataPopover({
             aria-label={section.title}
           >
             <h3 className="photo-metadata-section-title">{section.title}</h3>
-            <dl className="photo-metadata-grid">
-              {section.rows.map((detail) => (
-                <div key={detail.label}>
-                  <dt>{detail.label}</dt>
-                  <dd title={detail.value}>{detail.value}</dd>
-                </div>
-              ))}
+            <dl className="photo-metadata-rows">
+              {section.rows.map((detail) => {
+                const Icon = captureIcon(detail.label)
+                return (
+                  <div key={detail.label}>
+                    <dt>
+                      {Icon ? <Icon aria-hidden="true" /> : null}
+                      {detail.label}
+                    </dt>
+                    <dd>{detail.value}</dd>
+                  </div>
+                )
+              })}
             </dl>
           </section>
         ))}

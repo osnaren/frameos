@@ -230,3 +230,38 @@ export function mergeFeedPages<T extends { photo: { slug: string } }>(
 
   return merged
 }
+
+export const ARCHIVE_SORTS = ['curated', 'newest', 'oldest'] as const
+export type ArchiveSort = (typeof ARCHIVE_SORTS)[number]
+
+type DatedPhoto = { captureDate?: string | null }
+
+/**
+ * When the frame was made. Only the capture date counts: the document's own
+ * timestamps record edits, not the moment the shutter fired.
+ */
+function captureTime(photo: DatedPhoto) {
+  return photo.captureDate ? Date.parse(photo.captureDate) : Number.NaN
+}
+
+/**
+ * Orders the contact sheet. `curated` keeps the published order; the date
+ * sorts go by when each frame was made, undated frames last, ties kept stable.
+ */
+export function sortArchiveItems<T extends { photo: DatedPhoto }>(
+  items: readonly T[],
+  sort: ArchiveSort | undefined
+): T[] {
+  if (!sort || sort === 'curated') return [...items]
+  const direction = sort === 'newest' ? -1 : 1
+  return items
+    .map((item, index) => ({ item, index, time: captureTime(item.photo) }))
+    .sort((a, b) => {
+      const aDated = !Number.isNaN(a.time)
+      const bDated = !Number.isNaN(b.time)
+      if (aDated !== bDated) return aDated ? -1 : 1
+      if (aDated && a.time !== b.time) return (a.time - b.time) * direction
+      return a.index - b.index
+    })
+    .map((entry) => entry.item)
+}

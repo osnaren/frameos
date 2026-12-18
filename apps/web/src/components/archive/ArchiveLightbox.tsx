@@ -1,8 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, ArrowRight, ArrowUpRight, X } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  CalendarDays,
+  Camera,
+  MapPin,
+  Orbit,
+  Tags,
+  X,
+} from 'lucide-react'
 
+import { ExposureReadout } from '@/components/photo/ExposureReadout'
+import { ShareButton } from '@/components/photo/ShareButton'
 import { ZoomablePhoto, ZoomToggle } from '@/components/photo/ZoomablePhoto'
 import {
   Dialog,
@@ -43,6 +55,12 @@ function lightboxSizes(photo: Photo) {
     { media: '(max-width: 800px)', maxWidths: ['calc(100vw - 2rem)'], maxHeights: ['58vh'] },
     { maxWidths: ['calc(100vw - 27rem)'], maxHeights: ['70vh', '56rem'] },
   ])
+}
+
+/** The frame's own page, absolute so a copied or shared link works anywhere. */
+function photoUrl(slug: string) {
+  const origin = typeof window === 'undefined' ? '' : window.location.origin
+  return `${origin}/photos/${encodeURIComponent(slug)}`
 }
 
 function pad(value: number) {
@@ -194,6 +212,7 @@ export function ArchiveLightbox({
                 onZoomChange={setZoom}
                 onSwipe={page}
                 className="archive-lightbox-photo"
+                overlay={<span key={photo.slug} aria-hidden="true" className="shutter-blink" />}
               />
             </div>
 
@@ -203,11 +222,19 @@ export function ArchiveLightbox({
                 <DialogDescription className="archive-lightbox-description">
                   {description}
                 </DialogDescription>
+                <ExposureReadout
+                  photo={photo}
+                  variant="strip"
+                  className="archive-lightbox-exposure"
+                />
               </div>
               <dl className="archive-lightbox-metadata">
                 {world ? (
                   <div>
-                    <dt>World</dt>
+                    <dt>
+                      <Orbit aria-hidden="true" />
+                      World
+                    </dt>
                     <dd>
                       <Link to="/worlds/$world" params={{ world: world.slug }}>
                         {world.name}
@@ -217,19 +244,37 @@ export function ArchiveLightbox({
                 ) : null}
                 {photo.locationLabel ? (
                   <div>
-                    <dt>Place</dt>
+                    <dt>
+                      <MapPin aria-hidden="true" />
+                      Place
+                    </dt>
                     <dd>{photo.locationLabel}</dd>
                   </div>
                 ) : null}
                 {captureDate ? (
                   <div>
-                    <dt>Made</dt>
+                    <dt>
+                      <CalendarDays aria-hidden="true" />
+                      Made
+                    </dt>
                     <dd>{captureDate}</dd>
+                  </div>
+                ) : null}
+                {photo.metadata.camera ? (
+                  <div>
+                    <dt>
+                      <Camera aria-hidden="true" />
+                      Camera
+                    </dt>
+                    <dd>{photo.metadata.camera}</dd>
                   </div>
                 ) : null}
                 {photo.tags.length > 0 ? (
                   <div>
-                    <dt>Tags</dt>
+                    <dt>
+                      <Tags aria-hidden="true" />
+                      Tags
+                    </dt>
                     <dd className="archive-lightbox-tags">
                       {photo.tags.map((tag) => (
                         <Link
@@ -263,6 +308,12 @@ export function ArchiveLightbox({
             </button>
             <div className="archive-lightbox-actions">
               <ZoomToggle zoom={zoom} onZoomChange={setZoom} className="archive-lightbox-zoom" />
+              <ShareButton
+                url={photoUrl(photo.slug)}
+                title={photo.title}
+                text={photo.caption}
+                className="archive-lightbox-zoom"
+              />
               <Link
                 to="/photos/$slug"
                 params={{ slug: photo.slug }}

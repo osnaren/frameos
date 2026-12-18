@@ -51,7 +51,12 @@ export function ShareButton({
 
   return (
     <>
-      <button type="button" onClick={() => void handleShare()} className={className}>
+      <button
+        type="button"
+        onClick={() => void handleShare()}
+        className={className}
+        aria-label="Share photograph"
+      >
         <Share2 aria-hidden="true" />
         <span>Share</span>
       </button>

@@ -10,6 +10,7 @@ import {
   isInPublicWorld,
   mergeFeedPages,
   sanitizeArchiveFilters,
+  sortArchiveItems,
   summarizeArchiveFacets,
   validateGallerySearch,
 } from '@/lib/gallery-search'
@@ -137,5 +138,27 @@ describe('Index filters', () => {
     expect(merged.map((entry) => entry.photo.slug)).toEqual(
       archive.map((entry) => entry.photo.slug)
     )
+  })
+})
+
+describe('sortArchiveItems', () => {
+  const frame = (slug: string, captureDate?: string) => ({ photo: { slug, captureDate } })
+  const items = [
+    frame('a', '2024-03-01'),
+    frame('b'),
+    frame('c', '2025-01-10'),
+    frame('d', '2023-07-20'),
+    frame('e'),
+  ]
+  const slugs = (list: { photo: { slug: string } }[]) => list.map((entry) => entry.photo.slug)
+
+  it('keeps the curated order by default', () => {
+    expect(slugs(sortArchiveItems(items, undefined))).toEqual(['a', 'b', 'c', 'd', 'e'])
+    expect(slugs(sortArchiveItems(items, 'curated'))).toEqual(['a', 'b', 'c', 'd', 'e'])
+  })
+
+  it('sorts by capture date with undated frames last', () => {
+    expect(slugs(sortArchiveItems(items, 'newest'))).toEqual(['c', 'a', 'd', 'b', 'e'])
+    expect(slugs(sortArchiveItems(items, 'oldest'))).toEqual(['d', 'a', 'c', 'b', 'e'])
   })
 })

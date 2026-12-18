@@ -226,3 +226,77 @@ export function exposureSummary(photo: Pick<Photo, 'metadata'>) {
 
   return parts.length >= 2 ? parts.join(' · ') : null
 }
+
+export type ExposureKey = 'focalLength' | 'aperture' | 'shutter' | 'iso'
+
+export interface ExposureReading {
+  key: ExposureKey
+  label: string
+  /** Fits a narrow readout cell ("Focal" for "Focal length"). */
+  shortLabel: string
+  value: string
+}
+
+/**
+ * The four exposure values as a camera's top-plate readout, each normalised
+ * the way it's printed on a lens or a screen ("ƒ/1.8", "1/120 s", "ISO 100").
+ * Only values the file actually carries are returned, in reading order.
+ */
+/** Aperture as photographers write it: "1.7", "f1.7" and "F/1.7" all read ƒ/1.7. */
+function formatAperture(aperture: string) {
+  const value = aperture.trim().replace(/^[fƒ]\s*\/?\s*/i, '')
+  return /^\d/.test(value) ? `ƒ/${value}` : aperture.trim()
+}
+
+export function exposureReadout(photo: Pick<Photo, 'metadata'>): ExposureReading[] {
+  const { focalLength, aperture, shutterSpeed, iso } = photo.metadata
+  const readings: Array<ExposureReading | null> = [
+    present(focalLength)
+      ? {
+          key: 'focalLength',
+          label: 'Focal length',
+          shortLabel: 'Focal',
+          value: focalLength.trim(),
+        }
+      : null,
+    present(aperture)
+      ? {
+          key: 'aperture',
+          label: 'Aperture',
+          shortLabel: 'Aperture',
+          value: formatAperture(aperture),
+        }
+      : null,
+    present(shutterSpeed)
+      ? {
+          key: 'shutter',
+          label: 'Shutter',
+          shortLabel: 'Shutter',
+          value: /s$/i.test(shutterSpeed.trim()) ? shutterSpeed.trim() : `${shutterSpeed.trim()} s`,
+        }
+      : null,
+    present(iso)
+      ? { key: 'iso', label: 'ISO', shortLabel: 'ISO', value: iso.trim().replace(/^iso\s*/i, '') }
+      : null,
+  ]
+
+  return readings.filter((reading): reading is ExposureReading => reading !== null)
+}
+
+const EXPOSURE_LABELS = new Set(['Focal length', 'Aperture', 'Shutter', 'ISO'])
+
+/**
+ * Capture sections for a readout that shows the exposure values separately
+ * (see exposureReadout): the same groups as buildCaptureSections, minus those
+ * four rows, with the remaining camera rows under "Device".
+ */
+export function buildCaptureSectionsWithoutExposure(
+  photo: Pick<Photo, 'metadata' | 'captureDate' | 'locationLabel'>
+): CaptureSection[] {
+  return buildCaptureSections(photo)
+    .map((section) => ({
+      title: section.title === 'Exposure' ? 'Device' : section.title,
+      rows: section.rows.filter((row) => !EXPOSURE_LABELS.has(row.label)),
+    }))
+    .filter((section) => section.rows.length > 0)
+}

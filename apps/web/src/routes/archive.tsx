@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { Link, createFileRoute, useNavigate, useRouter } from '@tanstack/react-router'
 import { motion, useScroll, useTransform } from 'framer-motion'
-import { Search, X } from 'lucide-react'
+import { ArrowDownUp, Search, Shuffle, X } from 'lucide-react'
 import { z } from 'zod'
 
 import { ArchiveLightbox } from '@/components/archive/ArchiveLightbox'
@@ -17,6 +17,7 @@ import {
   hasArchiveFilters,
   isInPublicWorld,
   sanitizeArchiveFilters,
+  sortArchiveItems,
   summarizeArchiveFacets,
   type ArchiveFilters,
 } from '@/lib/gallery-search'
@@ -43,6 +44,8 @@ const archiveSearchSchema = z.object({
   q: labelParam,
   tag: labelParam,
   series: labelParam,
+  /** Sheet order; curated (the published order) when omitted. */
+  sort: z.enum(['newest', 'oldest']).optional().catch(undefined),
   /** The frame open in the lightbox. */
   frame: slugParam,
 })
@@ -227,13 +230,16 @@ function ArchiveRoute() {
       ),
     [search.q, search.world, search.tag, search.series, worldSlugs]
   )
-  const items = useMemo(() => filterArchiveItems(publicItems, filters), [publicItems, filters])
+  const items = useMemo(
+    () => sortArchiveItems(filterArchiveItems(publicItems, filters), search.sort),
+    [publicItems, filters, search.sort]
+  )
   const facets = useMemo(() => summarizeArchiveFacets(publicItems, filters), [publicItems, filters])
   const activeWorld = filters.world
     ? (worlds.find((world) => world.slug === filters.world) ?? null)
     : null
   const isFiltered = hasArchiveFilters(filters)
-  const sheetKey = [filters.q, filters.world, filters.series, filters.tag].join('|')
+  const sheetKey = [filters.q, filters.world, filters.series, filters.tag, search.sort].join('|')
   const tabbableSlug = items.some((item) => item.photo.slug === activeSlug)
     ? activeSlug
     : (items[0]?.photo.slug ?? null)
@@ -252,6 +258,16 @@ function ArchiveRoute() {
       resetScroll: false,
       viewTransition: false,
     })
+  }
+
+  // Ordering by date only means something once a few frames carry one.
+  const canSortByDate = items.filter((item) => item.photo.captureDate).length > 1
+
+  /** Opens a random frame from the current sheet, never the one already open. */
+  const openRandomFrame = () => {
+    const pool = items.filter((item) => item.photo.slug !== search.frame)
+    if (pool.length === 0) return
+    openFrame(pool[Math.floor(Math.random() * pool.length)].photo.slug)
   }
 
   const pageFrame = (index: number) => {
@@ -605,6 +621,41 @@ function ArchiveRoute() {
             </div>
           ) : (
             <>
+              {items.length > 1 ? (
+                <div className="archive-sheet-tools">
+                  {canSortByDate || search.sort ? (
+                    <label className="archive-sort">
+                      <ArrowDownUp aria-hidden="true" />
+                      <span className="sr-only">Order frames by</span>
+                      <select
+                        value={search.sort ?? 'curated'}
+                        onChange={(event) => {
+                          const value = event.target.value
+                          void navigate({
+                            search: (previous) => ({
+                              ...previous,
+                              sort: value === 'newest' || value === 'oldest' ? value : undefined,
+                              frame: undefined,
+                            }),
+                            resetScroll: false,
+                            viewTransition: false,
+                          })
+                        }}
+                      >
+                        <option value="curated">Curated order</option>
+                        <option value="newest">Newest first</option>
+                        <option value="oldest">Oldest first</option>
+                      </select>
+                    </label>
+                  ) : (
+                    <span aria-hidden="true" />
+                  )}
+                  <button type="button" className="archive-shuffle" onClick={openRandomFrame}>
+                    <Shuffle aria-hidden="true" />
+                    Random frame
+                  </button>
+                </div>
+              ) : null}
               {/* Arrow keys are delegated from the focusable links inside (roving tabindex). */}
               {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
               <ul
